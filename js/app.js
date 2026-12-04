@@ -108,8 +108,8 @@ function route() {
    HOME
    ========================================================= */
 function renderHome() {
-  const liveQuotes = Store.quotes.filter(isLive).length;
-  const showrooms = Store.branches.filter(b => b.verified).length;
+  const liveQuotes = Store.quotes.filter(q => isLive(q) && !Store.branch(q.branchId)?.blocked).length;
+  const showrooms = Store.branches.filter(b => b.verified && !b.blocked).length;
   app.innerHTML = `
   <section class="hero">
     <div class="wrap hero-grid">
@@ -280,7 +280,7 @@ function findQuotes(s, radius) {
     if (s.variant && q.variant !== s.variant) continue;
     if (!isLive(q)) continue;
     const b = Store.branch(q.branchId);
-    if (!b || !b.verified) continue;
+    if (!b || !b.verified || b.blocked) continue;
     const d = haversineKm(s.lat, s.lng, b.lat, b.lng);
     if (d > radius || d > (b.serviceKm || 25)) continue;
     out.push({ q, b, d, final: Calc.final(q), onRoad: Calc.onRoad(q), save: Calc.sureDiscount(q), maybe: Calc.maybeDiscount(q) });
@@ -533,6 +533,35 @@ function wireMapsField() {
   show();
 }
 
+/* ---------- Price reports ---------- */
+// A buyer whose quoted price was refused at the showroom reports it with a photo of the showroom's own quotation.
+// One report per mobile number per showroom. A showroom with more than REPORT_LIMIT reports is blocked:
+// its quotes are hidden from buyers. (Production: verify the buyer by OTP and let an admin review before blocking.)
+const REPORT_LIMIT = 3;
+function reportsFor(branchId) { return Store.reports.filter(r => r.branchId === branchId); }
+function applyReportRule(b) {
+  const n = reportsFor(b.id).length;
+  if (n > REPORT_LIMIT && !b.blocked) { b.blocked = true; b.blockedAt = new Date().toISOString(); }
+  Store.save();
+  return n;
+}
+// Shrink a photo to at most 1000 px and JPEG, so it fits in browser storage
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1000 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.72));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('not an image')); };
+    img.src = url;
+  });
+}
+
 function logContact(r, kind) {
   Store.addLead({ id: 'L' + Date.now(), branchId: r.b.id, quoteId: r.q.id, name: 'NearQuote buyer', phone: '', kind, at: new Date().toISOString(), vehicle: `${r.q.model} ${r.q.variant}` });
 }
@@ -627,7 +656,8 @@ function openQuote(r) {
       </div>
       <div id="visitForm"></div>
       <div class="note">Prices as given by the showroom. Confirm the final amount in writing before you pay. Insurance can also be compared and bought outside the showroom.</div>
-      <div style="text-align:center"><button class="linklike" id="reportBtn">This price was refused at the showroom? Report it</button></div>
+      <div style="text-align:center"><button class="linklike" id="reportBtn">Showroom asked a different price? Report it with a photo</button></div>
+      <div id="reportForm"></div>
     </div>`);
 
   $('#bdBody').addEventListener('change', e => {
@@ -660,8 +690,44 @@ function openQuote(r) {
     $('#vf input[name=name]').focus();
   });
   $('#reportBtn').addEventListener('click', () => {
-    Store.addReport({ quoteId: q.id, at: new Date().toISOString() });
-    toast('Thanks. We will check this quote with the showroom.');
+    $('#reportForm').innerHTML = `
+      <form class="card report-form" id="rf">
+        <h3 style="font-size:17px">Report a price mismatch</h3>
+        <p class="hint" style="margin:0">Quote ${q.id} says <b>${inr(r.final)}</b>. Tell us what ${esc(b.dealer)} actually asked, with a photo of their quotation.</p>
+        <div class="row-2">
+          <label class="field"><span>Price the showroom asked (₹)</span><input class="input" name="asked" inputmode="numeric" required placeholder="e.g. ${r.final + 25000}"></label>
+          <label class="field"><span>Your mobile number</span><input class="input" name="phone" inputmode="numeric" maxlength="10" required placeholder="10-digit mobile"></label>
+        </div>
+        <label class="field"><span>Photo of the showroom's quotation</span>
+          <input class="input" type="file" name="photo" accept="image/*" capture="environment" required></label>
+        <img id="rfPreview" class="rf-preview" alt="Quotation photo preview" hidden>
+        <label class="field"><span>What happened (optional)</span><textarea class="input" name="note" rows="2" maxlength="300" placeholder="e.g. They added ₹20,000 accessories that were not in the quote"></textarea></label>
+        <label class="mini-check" style="white-space:normal"><input type="checkbox" name="consent" required> This report is true. ${esc(b.dealer)} will see it with the photo (not my number).</label>
+        <button class="btn btn-primary" type="submit">Send report</button>
+      </form>`;
+    const rf = $('#rf');
+    rf.photo.addEventListener('change', async () => {
+      const f = rf.photo.files[0];
+      if (!f) return;
+      try { const src = await compressImage(f); $('#rfPreview').src = src; $('#rfPreview').hidden = false; rf.dataset.photo = src; }
+      catch (err) { rf.photo.value = ''; toast('That file is not a photo. Choose a picture of the quotation.'); }
+    });
+    rf.addEventListener('submit', e => {
+      e.preventDefault();
+      const asked = Number(String(rf.asked.value).replace(/\D/g, ''));
+      const phone = rf.phone.value.trim();
+      if (!asked) return toast('Enter the price the showroom asked.');
+      if (!/^[6-9]\d{9}$/.test(phone)) return toast('Enter a valid 10-digit mobile number.');
+      if (!rf.dataset.photo) return toast('Add a photo of the showroom\'s quotation.');
+      if (!rf.consent.checked) return toast('Please confirm the report is true.');
+      if (reportsFor(b.id).some(x => x.phone === phone)) return toast('You have already reported this showroom. One report per buyer.');
+      Store.addReport({ id: 'R' + Date.now(), branchId: b.id, quoteId: q.id, quoted: r.final, asked, phone, note: rf.note.value.trim(), photo: rf.dataset.photo, at: new Date().toISOString() });
+      const n = applyReportRule(b);
+      $('#reportForm').innerHTML = `<div class="note" style="border-color:rgba(53,211,154,.4)"><b style="color:var(--good)">Report received.</b> Thank you. ${b.blocked
+        ? `${esc(b.dealer)} has now been reported by more than ${REPORT_LIMIT} buyers and is hidden from NearQuote.`
+        : `${esc(b.dealer)} now has ${n} report${n > 1 ? 's' : ''}. Showrooms with more than ${REPORT_LIMIT} reports are removed from NearQuote.`}</div>`;
+    });
+    rf.asked.focus();
   });
 }
 
@@ -814,7 +880,8 @@ function renderPortal(params) {
         <div class="meta">${I.pin} ${esc(b.area)} · Quotes shown to buyers within ${b.serviceKm} km</div>
       </div>
       <div class="grp" style="display:flex;gap:10px">
-        <a class="btn btn-primary" href="#/showroom/quote">${I.plus} Add quote</a>
+        ${b.blocked ? '' : `<a class="btn btn-primary" href="#/showroom/quote">${I.plus} Add quote</a>
+        <a class="btn" href="#/showroom/quote?newModel=1">${I.plus} Add new model</a>`}
         <button class="btn" id="logout">Log out</button>
       </div>
     </div>
@@ -823,11 +890,14 @@ function renderPortal(params) {
       <div class="kpi ${expiring.length ? 'alert' : ''}"><b>${expiring.length}</b><span>expire in 3 days</span></div>
       <div class="kpi"><b>${leads.length}</b><span>buyer leads</span></div>
       <div class="kpi"><b>${firsts}</b><span>quotes ranked lowest within 10 km</span></div>
+      <div class="kpi ${reportsFor(b.id).length ? 'alert' : ''}"><b>${reportsFor(b.id).length} / ${REPORT_LIMIT}</b><span>buyer price reports</span></div>
     </div>
-    ${!b.mapsUrl && tab !== 'profile' ? `<div class="note maps-nudge">${I.nav}<div><b>Add your Google Maps location</b> so buyers can navigate straight to your showroom.</div><a class="btn btn-sm btn-primary" href="#/showroom?tab=profile">Add location</a></div>` : ''}
+    ${b.blocked ? `<div class="note blocked-note"><b>Your showroom is blocked.</b> More than ${REPORT_LIMIT} buyers reported that your showroom asked a different price from your NearQuote quote. Your quotes are hidden from buyers. See the Reports tab, then contact NearQuote support to appeal.</div>` : ''}
+    ${!b.mapsUrl && !b.blocked && tab !== 'profile' ? `<div class="note maps-nudge">${I.nav}<div><b>Add your Google Maps location</b> so buyers can navigate straight to your showroom.</div><a class="btn btn-sm btn-primary" href="#/showroom?tab=profile">Add location</a></div>` : ''}
     <div class="tabs">
       <button data-tab="quotes" class="${tab === 'quotes' ? 'on' : ''}">My quotes (${mine.length})</button>
       <button data-tab="leads" class="${tab === 'leads' ? 'on' : ''}">Leads (${leads.length})</button>
+      <button data-tab="reports" class="${tab === 'reports' ? 'on' : ''}">Reports (${reportsFor(b.id).length})</button>
       <button data-tab="profile" class="${tab === 'profile' ? 'on' : ''}">Branch profile</button>
     </div>
     <div id="tabBody"></div>
@@ -839,6 +909,7 @@ function renderPortal(params) {
   const body = $('#tabBody');
   if (tab === 'quotes') renderMyQuotes(body, b, mine);
   else if (tab === 'leads') renderLeads(body, leads);
+  else if (tab === 'reports') renderReports(body, b);
   else renderProfile(body, b);
 }
 
@@ -922,6 +993,27 @@ function renderMyQuotes(body, b, mine) {
   });
 }
 
+function renderReports(body, b) {
+  const list = reportsFor(b.id);
+  if (!list.length) {
+    body.innerHTML = `<div class="empty"><h3>No reports</h3><p>If a buyer is asked a different price from your quote, they can report it with a photo of your quotation. More than ${REPORT_LIMIT} reports and your showroom is removed from NearQuote, so keep quotes accurate.</p></div>`;
+    return;
+  }
+  body.innerHTML = `<div class="card" style="padding:0">${list.map(r => `
+    <div class="lead-item report-item">
+      <button class="rep-photo" data-photo="${r.id}" aria-label="View quotation photo"><img src="${r.photo}" alt=""></button>
+      <div><b>Quote ${esc(r.quoteId)}</b> · quoted ${inr(r.quoted)} · <span style="color:var(--bad)">asked ${inr(r.asked)}</span>
+        <div class="hint">${esc(r.note || 'No note')} · ${timeAgo(r.at)}</div></div>
+    </div>`).join('')}</div>`;
+  body.addEventListener('click', e => {
+    const btn = e.target.closest('[data-photo]');
+    if (!btn) return;
+    const r = list.find(x => x.id === btn.dataset.photo);
+    openModal(`<div class="modal-head"><h2>Buyer's photo · Quote ${esc(r.quoteId)}</h2><button class="x" data-close aria-label="Close">×</button></div>
+      <div class="modal-body"><img src="${r.photo}" alt="Quotation photo from the buyer" style="width:100%;border-radius:12px"></div>`);
+  });
+}
+
 function renderLeads(body, leads) {
   if (!leads.length) {
     body.innerHTML = `<div class="empty"><h3>No leads yet</h3><p>When a buyer taps WhatsApp, Call, Directions or Book visit on one of your quotes, it shows up here.</p></div>`;
@@ -971,6 +1063,7 @@ function renderQuoteForm(params) {
   const copyId = params.get('copy');
   const src = editId ? Store.quote(editId) : copyId ? Store.quote(copyId) : null;
   if (src && src.branchId !== b.id) { go('/showroom'); return; }
+  if (b.blocked) { toast('Your showroom is blocked, so you cannot publish quotes.'); go('/showroom'); return; }
   const models = Object.keys(CATALOGUE[b.type][b.brand] || {});
   const q = src ? JSON.parse(JSON.stringify(src)) : {
     type: b.type, brand: b.brand, model: models[0], variant: '', colour: 'Standard', stock: 'In stock',
@@ -1043,6 +1136,8 @@ function renderQuoteForm(params) {
         <div class="fsec">
           <h3>3. Discounts and offers</h3>
           <div class="dyn-list" id="discs"></div>
+          <datalist id="discNames">${['Cash discount', 'Exchange bonus', 'Corporate discount', 'Loyalty bonus', 'Scrappage bonus', 'Year-end offer', 'Festival offer', 'Free accessories', 'Free insurance', 'Extended warranty free', 'Women buyer offer', 'Govt employee offer', 'Farmer offer', 'Finance (low interest) offer'].map(n => `<option value="${n}">`).join('')}</datalist>
+          <div class="hint">Type any discount name, or pick a suggestion. Tick Conditional if the buyer must qualify (exchange, corporate ID, etc.).</div>
           <div><button type="button" class="btn btn-sm" id="addDisc">${I.plus} Add discount</button></div>
           <span class="hint">Tick "Conditional" for offers that need something from the buyer (exchange, corporate ID). Buyers see these separately, so your headline price stays honest.</span>
         </div>
@@ -1109,10 +1204,7 @@ function renderQuoteForm(params) {
   const drawDiscs = () => {
     $('#discs').innerHTML = q.discounts.map((d, i) => `
       <div class="dyn-row">
-        <select class="input small" data-dname="${i}">
-          ${['Cash discount', 'Exchange bonus', 'Corporate discount', 'Loyalty bonus', 'Scrappage bonus', 'Year-end offer', 'Festival offer'].map(n => `<option ${n === d.name ? 'selected' : ''}>${n}</option>`).join('')}
-          ${!['Cash discount', 'Exchange bonus', 'Corporate discount', 'Loyalty bonus', 'Scrappage bonus', 'Year-end offer', 'Festival offer'].includes(d.name) ? `<option selected>${esc(d.name)}</option>` : ''}
-        </select>
+        <input class="input small" data-dname="${i}" list="discNames" maxlength="40" value="${esc(d.name)}" placeholder="Type any discount name">
         <div class="money"><input class="input small" data-damt="${i}" inputmode="numeric" value="${d.amount || ''}"></div>
         <label class="mini-check"><input type="checkbox" data-dcond="${i}" ${d.conditional ? 'checked' : ''}> Conditional</label>
         <button type="button" class="btn btn-sm btn-ghost" data-drm="${i}" aria-label="Remove">✕</button>
@@ -1132,6 +1224,7 @@ function renderQuoteForm(params) {
   };
 
   fillVariants(); drawOthers(); drawDiscs(); preview();
+  if (params.get('newModel')) openAdd(true);
 
   $('#qModel').addEventListener('change', e => {
     if (e.target.value === '__new_model__') { fillModels(); openAdd(true); return; }
@@ -1180,6 +1273,7 @@ function renderQuoteForm(params) {
     else if (t.dataset.oname !== undefined) q.lines.others[t.dataset.oname].name = t.value;
     else if (t.dataset.oamt !== undefined) q.lines.others[t.dataset.oamt].amount = num(t.value);
     else if (t.dataset.damt !== undefined) q.discounts[t.dataset.damt].amount = num(t.value);
+    else if (t.dataset.dname !== undefined) q.discounts[t.dataset.dname].name = t.value.trim() || 'Discount';
     else if (t.dataset.dtext !== undefined) q.discounts[t.dataset.dtext].condition = t.value;
     else return;
     preview();
@@ -1198,7 +1292,7 @@ function renderQuoteForm(params) {
     const t = e.target.closest('button');
     if (!t) return;
     if (t.id === 'addOther') { q.lines.others.push({ name: '', amount: 0 }); drawOthers(); }
-    else if (t.id === 'addDisc') { q.discounts.push({ name: 'Exchange bonus', amount: 0, conditional: true, condition: 'When you exchange an old vehicle' }); drawDiscs(); }
+    else if (t.id === 'addDisc') { q.discounts.push({ name: '', amount: 0, conditional: false }); drawDiscs(); $(`[data-dname="${q.discounts.length - 1}"]`).focus(); }
     else if (t.dataset.orm !== undefined) { q.lines.others.splice(Number(t.dataset.orm), 1); drawOthers(); preview(); }
     else if (t.dataset.drm !== undefined) { q.discounts.splice(Number(t.dataset.drm), 1); drawDiscs(); preview(); }
     else if (t.id === 'autoFill') {
@@ -1223,7 +1317,7 @@ function renderQuoteForm(params) {
     if (!q.validFrom || !q.validTo || q.validTo < q.validFrom) return toast('Check the validity dates.');
     if (daysBetween(q.validFrom, q.validTo) > 31) return toast('A quote can be valid for at most 31 days.');
     if (q.lines.others.some(o => o.amount && !o.name.trim())) return toast('Give each extra charge a name.');
-    q.discounts = q.discounts.filter(d => d.amount > 0);
+    q.discounts = q.discounts.filter(d => d.amount > 0).map(d => ({ ...d, name: String(d.name || '').trim() || 'Discount' }));
     q.lines.others = q.lines.others.filter(o => o.amount > 0);
     const v = variantsOf(q.model).find(x => x.v === q.variant);
     q.fuel = v.fuel; q.tx = v.tx;

@@ -344,7 +344,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .portal-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
 .portal-head h1 { font-size: clamp(24px, 3vw, 32px); }
 .portal-head .meta { color: var(--muted); margin-top: 6px; font-size: 14px; }
-.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 20px; }
 .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
 .kpi b { display: block; font-family: var(--display); font-size: 28px; }
 .kpi span { color: var(--muted); font-size: 13px; }
@@ -466,3 +466,11 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
   --video-filter: grayscale(1) contrast(1.15) brightness(0.88);
 }
 :root.bw #race { filter: grayscale(1) contrast(1.1); }
+
+/* Price reports */
+.report-form { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.rf-preview { max-height: 180px; width: auto; max-width: 100%; border-radius: 10px; border: 1px solid var(--line); align-self: flex-start; }
+.rep-photo { padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: 64px; height: 64px; background: none; cursor: zoom-in; flex: none; }
+.rep-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.blocked-note { border-color: rgba(255, 84, 112, 0.5); margin-bottom: 16px; }
+.blocked-note b { color: var(--bad); }

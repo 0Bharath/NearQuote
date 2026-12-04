@@ -35,6 +35,7 @@ const Store = (() => {
     get branches() { return state.branches; },
     get quotes() { return state.quotes; },
     get leads() { return state.leads; },
+    get reports() { return state.reports || (state.reports = []); },
     get session() { return state.session; },
     set session(s) { state.session = s; save(); },
     branch(id) { return state.branches.find(b => b.id === id); },
