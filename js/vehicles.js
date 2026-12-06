@@ -3,7 +3,7 @@
  * Each variant is 'Name|Fuel|Gearbox|Ex-showroom price in ₹' (Chennai, approximate, for the demo).
  *   Fuel: P Petrol, D Diesel, C CNG, E Electric, H Strong hybrid   Gearbox: M Manual, A Automatic
  * Variant names must be unique within a model. Showrooms can also add a missing model or variant
- * from the quote form; those additions are merged in at the bottom.
+ * from the quote form; the server stores those and they are merged in at the bottom.
  */
 const VEHICLES = {
   car: {
@@ -274,8 +274,8 @@ const VEHICLES = {
   },
 };
 
-// Expand the compact lines into the catalogue the app uses, then add showroom-submitted models and variants
-const CATALOGUE_ADDITIONS_KEY = 'nearquote_catalogue_additions_v1';
+// Expand the compact lines into the catalogue the app uses.
+// Models and variants that showrooms add are stored on the server and merged in by mergeCatalogueAdditions.
 const CATALOGUE = (() => {
   const FUEL = { P: 'Petrol', D: 'Diesel', C: 'CNG', E: 'Electric', H: 'Hybrid' };
   const TX = { M: 'Manual', A: 'Automatic' };
@@ -291,25 +291,14 @@ const CATALOGUE = (() => {
       }
     }
   }
-  let additions = [];
-  try { additions = JSON.parse(localStorage.getItem(CATALOGUE_ADDITIONS_KEY) || '[]'); } catch (e) { /* storage blocked */ }
-  for (const a of additions) {
-    const brand = (out[a.type][a.brand] ||= {});
-    const list = (brand[a.model] ||= []);
-    if (!list.some(x => x.v === a.v)) list.push({ v: a.v, fuel: a.fuel, tx: a.tx, ex: a.ex, added: true });
-  }
   return out;
 })();
 
-// Called by the quote form when a showroom adds a model or variant that is missing
-function addCatalogueVariant(a) {
-  const list = (CATALOGUE[a.type][a.brand][a.model] ||= []);
-  if (list.some(x => x.v.toLowerCase() === a.v.toLowerCase())) return false;
-  list.push({ v: a.v, fuel: a.fuel, tx: a.tx, ex: a.ex, added: true });
-  try {
-    const saved = JSON.parse(localStorage.getItem(CATALOGUE_ADDITIONS_KEY) || '[]');
-    saved.push(a);
-    localStorage.setItem(CATALOGUE_ADDITIONS_KEY, JSON.stringify(saved));
-  } catch (e) { /* storage blocked: kept for this visit only */ }
-  return true;
+// Add showroom-submitted variants (from GET /api/catalogue) to the catalogue, skipping ones already listed
+function mergeCatalogueAdditions(additions) {
+  for (const a of additions || []) {
+    if (!CATALOGUE[a.type] || !CATALOGUE[a.type][a.brand]) continue;
+    const list = (CATALOGUE[a.type][a.brand][a.model] ||= []);
+    if (!list.some(x => x.v.toLowerCase() === a.v.toLowerCase())) list.push({ v: a.v, fuel: a.fuel, tx: a.tx, ex: a.ex, added: true });
+  }
 }

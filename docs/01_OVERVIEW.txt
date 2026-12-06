@@ -1,0 +1,76 @@
+NEARQUOTE - OVERVIEW (READ THIS FIRST)
+=====================================
+
+WHAT THE APP DOES
+-----------------
+Buyers in Chennai pick a car or bike and see itemised on-road price quotes from every showroom
+near them. Showrooms log in and post their quotes, discounts and validity dates.
+
+
+BEFORE vs NOW
+-------------
+BEFORE: everything ran inside the browser. Data was saved in the browser (localStorage), so every
+        person had their OWN copy. A quote posted by a showroom on its laptop was never seen
+        by a buyer on a phone.
+
+NOW:    there is a real server and a real database. Everyone shares the same data.
+
+        +-----------+   REST API (JSON over HTTP)   +-------------+   MongoDB driver   +---------+
+        |  Browser  |  -------------------------->  |  Node.js    |  --------------->  | MongoDB |
+        | (website) |  <--------------------------  |  server     |  <---------------  |  (data) |
+        +-----------+     GET /api/quotes/search     |  Express    |                    +---------+
+                          POST /api/reports ...      +-------------+
+
+  Browser  = what the user sees (index.html, css/, js/). It only shows things and asks the server.
+  Server   = the "middle man" (server/ folder). It checks every request and talks to the database.
+  MongoDB  = where the data lives (showrooms, quotes, leads, reports ...).
+
+
+WORDS YOU WILL SEE
+------------------
+REST API     A set of web addresses (URLs) the browser calls to read or change data.
+             The METHOD says what to do:
+               GET    = read          (GET /api/branches        -> list showrooms)
+               POST   = create        (POST /api/leads          -> save a new lead)
+               PUT    = replace       (PUT /api/quotes/Q1001    -> save an edited quote)
+               PATCH  = change a bit  (PATCH /api/me            -> change service distance)
+               DELETE = remove        (DELETE /api/quotes/Q1001 -> delete a quote)
+JSON         The text format for data: { "id": "Q1001", "model": "Creta" }
+Status code  The server's short answer: 200 OK, 201 Created, 204 done (no content),
+             400 bad input, 401 please log in, 403 not allowed, 404 not found, 409 conflict/duplicate.
+Express      A small Node.js library that makes writing a web server easy.
+Document     One record in MongoDB (like one row in Excel), written like JSON.
+Collection   A group of documents (like one sheet in Excel): branches, quotes, leads ...
+Token        A long random password the server gives a showroom after login. The browser sends
+             it with every showroom request so the server knows who it is.
+
+
+FOLDERS AND FILES
+-----------------
+index.html, css/, assets/   The website (unchanged look).
+js/app.js                   Screens. Now asks the server for data instead of the browser.
+js/store.js                 NEW JOB: the "phone line" to the server. Every API call is here.
+js/shared.js                NEW: price maths + distance. Used by BOTH browser and server.
+js/vehicles.js              Vehicle catalogue (both browser and server read it).
+js/data.js                  Chennai areas + demo data generator (server uses it to fill the DB).
+js/race.js                  Background animation (unchanged).
+
+server/index.js             START HERE. Starts the server, connects MongoDB, serves the website.
+server/db.js                Connects to MongoDB, creates indexes, makes ids like Q1500.
+server/seed.js              Fills an empty database with demo showrooms and quotes.
+server/auth.js              Showroom login tokens ("is this request from a logged-in showroom?").
+server/util.js              Checks input (phone numbers, amounts, dates) and small helpers.
+server/frontend-code.js     Lets the server reuse js/vehicles.js, js/data.js, js/shared.js.
+server/routes/*.js          One file per part of the API (quotes, leads, reports ...).
+
+package.json                List of server libraries (express, mongodb, dotenv) + "npm start".
+.env.example                Settings template. Copy it to .env and fill in.
+docs/                       These guides.
+
+
+WHERE TO GO NEXT
+----------------
+  02_RUN_ON_YOUR_COMPUTER.txt        install and start it
+  03_MONGODB_AND_HOSTING.txt         MongoDB explained + "does it work on a server?" (YES)
+  04_REST_API.txt                    every API address with examples
+  05_WHAT_I_CHANGED_STEP_BY_STEP.txt each change, side by side with why

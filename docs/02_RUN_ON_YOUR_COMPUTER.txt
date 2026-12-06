@@ -1,0 +1,102 @@
+RUN NEARQUOTE ON YOUR COMPUTER
+==============================
+
+You need 2 things: Node.js (runs the server) and a MongoDB database.
+
+
+STEP 1 - NODE.JS
+----------------
+Check it is installed (version 18 or newer):
+
+    node -v
+
+If not:  https://nodejs.org  -> download the LTS version and install.
+
+
+STEP 2 - A MONGODB DATABASE (pick ONE)
+--------------------------------------
+OPTION A: MongoDB Atlas (free, in the cloud)  <- recommended, the same thing you use when hosting
+    Follow "PART 2" in 03_MONGODB_AND_HOSTING.txt. You end up with a connection string like
+        mongodb+srv://nearquote:YourPassword@cluster0.abcd1.mongodb.net/?retryWrites=true&w=majority
+
+OPTION B: MongoDB on your Mac
+        brew tap mongodb/brew
+        brew install mongodb-community
+        brew services start mongodb-community
+    Your connection string is then:   mongodb://127.0.0.1:27017
+    (Windows/Linux: https://www.mongodb.com/try/download/community)
+
+
+STEP 3 - SETTINGS FILE
+----------------------
+In the project folder:
+
+    cp .env.example .env
+
+Open .env and set MONGODB_URI to your connection string from step 2.
+Everything else can stay as it is.
+.env holds your password, so it is listed in .gitignore and never goes to GitHub.
+
+
+STEP 4 - INSTALL AND START
+--------------------------
+    cd NearQuote_Vehicle_Quotation_App
+    npm install          (only the first time: downloads express, mongodb, dotenv)
+    npm start
+
+You should see:
+
+    Connecting to MongoDB (...) ...
+    Empty database: added 204 demo showrooms and 1337 quotes.     <- first start only
+    NearQuote is running at http://localhost:8765
+
+Open http://localhost:8765 in the browser.
+
+    npm run dev    = same, but restarts by itself when you edit a server file.
+    Ctrl + C       = stop the server.
+
+IMPORTANT: open the site through the server (http://localhost:8765).
+The old way "python3 -m http.server" no longer works, because there is no API behind it.
+
+
+STEP 5 - CHECK IT WORKS
+-----------------------
+    http://localhost:8765/api/health   -> {"ok":true,"db":"connected"}
+    http://localhost:8765/api/stats    -> {"showrooms":204,"liveQuotes":1337}
+
+Then try the app:
+    Buyer:     Home -> Car -> Hyundai -> Creta -> type Velachery -> Find best quotes
+    Showroom:  For showrooms -> pick a branch -> Send OTP -> 1234 -> Verify and log in
+
+Open a second browser (or a private window): a quote you change as a showroom shows up there too.
+That is the proof that data now lives in MongoDB, not in one browser.
+
+
+SEE THE DATA INSIDE MONGODB
+---------------------------
+    Atlas:          website -> your cluster -> "Browse Collections"
+    Local:          install MongoDB Compass (free app) and connect to mongodb://127.0.0.1:27017
+    Command line:   mongosh  then
+                        use nearquote
+                        db.quotes.countDocuments()
+                        db.branches.findOne({ id: "B1" })
+                        db.leads.find().sort({ at: -1 }).limit(5)
+
+
+PROBLEMS?
+---------
+"Could not start NearQuote: connect ECONNREFUSED 127.0.0.1:27017"
+    MongoDB is not running. Option B: brew services start mongodb-community
+
+"bad auth : authentication failed"   (Atlas)
+    Wrong user or password in MONGODB_URI. If the password has @ : / ? # characters,
+    change the password to letters and numbers only, or URL-encode it.
+
+"Server selection timed out"  (Atlas)
+    Atlas is blocking your IP address. Atlas -> Network Access -> Add IP Address.
+
+"Cannot reach the NearQuote server" in the website
+    The server stopped. Look at the terminal for the error and run npm start again.
+
+Start again with fresh demo data:
+    the "Reset demo data" link at the bottom of the home page (tap twice).

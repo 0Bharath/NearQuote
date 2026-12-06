@@ -1,0 +1,125 @@
+NEARQUOTE REST API
+==================
+
+Base address:  http://localhost:8765   (or your hosted address)
+All requests and answers are JSON. Errors always look like:  { "error": "what went wrong" }
+
+  [public]  anyone can call it
+  [login]   needs the showroom token in a header:   Authorization: Bearer <token>
+
+Try them in a terminal with curl (examples below), or with Postman / Thunder Client (VS Code).
+
+
+HEALTH AND HOME PAGE
+--------------------
+GET  /api/health                      [public]  -> {"ok":true,"db":"connected"}
+GET  /api/stats                       [public]  -> {"showrooms":204,"liveQuotes":1337}
+
+
+BUYER: SEARCH QUOTES
+--------------------
+GET  /api/quotes/search               [public]
+     ?type=car&brand=Hyundai&model=Creta&variant=&lat=12.9815&lng=80.2180&radius=5
+     -> [ { "quote": {...}, "branch": {...}, "distanceKm": 1.2 }, ... ]
+     Only live quotes, from verified and unblocked showrooms, within the radius AND within the
+     distance each showroom serves. variant is optional. radius max 100 km.
+
+     curl "http://localhost:8765/api/quotes/search?type=car&brand=Hyundai&model=Creta&lat=12.9815&lng=80.2180&radius=10"
+
+GET  /api/quotes/:id                  [public]  -> { "quote": {...}, "branch": {...} }
+
+
+BUYER: CONTACT A SHOWROOM
+-------------------------
+POST /api/leads                       [public]  -> 201 {"id":"L1"}
+     Tap:    { "quoteId": "Q1053", "kind": "Call" }          kind: WhatsApp | Call | Directions
+     Visit:  { "quoteId": "Q1053", "kind": "Test drive",      kind: Showroom visit | Test drive |
+               "name": "Ravi", "phone": "9876543210",               Home test drive
+               "date": "2026-12-10" }
+
+     curl -X POST http://localhost:8765/api/leads -H "Content-Type: application/json" \
+          -d '{"quoteId":"Q1053","kind":"Call"}'
+
+
+BUYER: REPORT A DIFFERENT PRICE
+-------------------------------
+POST /api/reports                     [public]  -> 201 {"count":2,"blocked":false,"limit":3}
+     { "quoteId": "Q1053", "asked": 1900000, "phone": "9123456780",
+       "note": "Added accessories", "photo": "data:image/jpeg;base64,...." }
+     409 if this mobile already reported this showroom.
+     When a showroom passes 3 reports, "blocked" becomes true and its quotes disappear for buyers.
+
+
+SHOWROOM: LOGIN
+---------------
+GET  /api/branches                    [public]  -> all branches (for the login list)
+GET  /api/branches/:id                [public]  -> one branch
+POST /api/auth/otp                    [public]  { "branchId": "B1" }              -> {"sent":true,"hint":"..."}
+POST /api/auth/login                  [public]  { "branchId": "B1", "otp": "1234" } -> {"token":"...","branch":{...}}
+POST /api/auth/logout                 [login]                                     -> 204
+
+     TOKEN=$(curl -s -X POST http://localhost:8765/api/auth/login -H "Content-Type: application/json" \
+             -d '{"branchId":"B1","otp":"1234"}' | node -pe 'JSON.parse(require("fs").readFileSync(0)).token')
+     curl http://localhost:8765/api/me -H "Authorization: Bearer $TOKEN"
+
+POST /api/branches                    [public]  register a new branch -> 201 { "branch": {...}, "token": "..." }
+     { "dealer": "Test Motors", "type": "bike", "brand": "Triumph", "area": "Adyar",
+       "phone": "9876501234", "address": "1 Main Road", "gst": "33ABCDE1234F1Z5",
+       "code": "T1", "serviceKm": 25,
+       "lat": 13.0, "lng": 80.25, "mapsUrl": "https://maps.app.goo.gl/...", "mapsExact": false }   <- optional
+
+
+SHOWROOM: MY DATA
+-----------------
+GET   /api/me                         [login]  -> my branch
+PATCH /api/me                         [login]  change any of:
+      { "serviceKm": 15, "mapsUrl": "https://www.google.com/maps?q=13.04,80.23",
+        "mapsExact": true, "lat": 13.04, "lng": 80.23 }                       ("mapsUrl": "" removes it)
+GET   /api/me/quotes                  [login]  -> my quotes, each with "rank": {"rank":1,"of":4}
+                                               (my price vs showrooms within 10 km, same variant)
+GET   /api/me/leads                   [login]  -> buyers who contacted me (newest first)
+GET   /api/me/reports                 [login]  -> reports against me, with photos
+                                               (the buyer's mobile number is NOT included)
+
+
+SHOWROOM: QUOTES
+----------------
+POST   /api/quotes                    [login]  { "quote": {...}, "replace": false }   -> 201 new quote
+PUT    /api/quotes/:id                [login]  { "quote": {...}, "replace": false }   -> updated quote
+DELETE /api/quotes/:id                [login]                                         -> 204
+POST   /api/quotes/bulk               [login]  { "ids": ["Q1001","Q1002"], "action": "cash", "amount": 15000 }
+                                               action: extend (+15 days, max 31 from today)
+                                                       cash   (set the cash discount)
+                                                       stock  (mark in stock)
+                                               -> {"updated":2}
+
+  The quote object:
+  { "model": "Celerio", "variant": "LXi", "fuel": "Petrol", "tx": "Manual",
+    "colour": "Standard", "stock": "In stock",
+    "lines": { "exShowroom": 470000, "rto": 51500, "insurance": 15880,
+               "insuranceType": "Comprehensive", "accessories": 0, "warranty": 0,
+               "handling": 0, "others": [ { "name": "FASTag", "amount": 600 } ] },
+    "discounts": [ { "name": "Cash discount", "amount": 10000, "conditional": false },
+                   { "name": "Exchange bonus", "amount": 20000, "conditional": true,
+                     "condition": "When you exchange an old vehicle" } ],
+    "validFrom": "2026-12-06", "validTo": "2026-12-31" }
+
+  Rules the server checks: ex-showroom, RTO and insurance are required; at most 31 days valid;
+  one quote per variant + colour per branch (409 with "clashId", or send "replace": true to
+  delete the older one); a blocked showroom gets 403. type, brand, id and branchId are
+  always set by the server, never trusted from the browser.
+
+
+SHOWROOM: ADD A MISSING MODEL / VARIANT
+---------------------------------------
+GET  /api/catalogue                   [public]  -> variants added by showrooms
+POST /api/catalogue                   [login]   { "model": "Celerio", "v": "VXi AMT", "fuel": "Petrol",
+                                                  "tx": "Automatic", "ex": 560000 }  -> 201
+     fuel: Petrol | Diesel | CNG | Electric | Hybrid      tx: Manual | Automatic
+     Always added to the logged-in showroom's own brand. 409 if already listed.
+
+
+DEMO
+----
+POST /api/admin/reset                 [public]  wipe everything and reload demo data
+                                                (403 when ALLOW_RESET=false - set that on a real server)

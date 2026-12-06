@@ -53,7 +53,7 @@ function isoDate(d) { return d.toISOString().slice(0, 10); }
 
 function variantKey(type, brand, model, variant) { return [type, brand, model, variant].join('|'); }
 
-// Build demo branches and quotes
+// Build demo branches and quotes. The SERVER runs this (server/seed.js) to fill an empty MongoDB database.
 function buildSeedData() {
   const rnd = seeded(20261204);
   const branches = [];

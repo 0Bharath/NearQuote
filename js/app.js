@@ -78,7 +78,11 @@ function searchParams(over = {}) {
 let mapInst = null;
 const compareSet = new Set();
 
-function route() {
+// Each screen first loads what it needs from the server (REST API), then draws.
+// routeSeq makes sure a slow answer for an old screen never draws over a newer one.
+let routeSeq = 0;
+async function route() {
+  const seq = ++routeSeq;
   const { path, params } = parseHash();
   closeModal();
   if (mapInst) { mapInst.remove(); mapInst = null; }
@@ -95,21 +99,47 @@ function route() {
   document.body.classList.toggle('video-failed', RaceVideo.failed);
   $$('.nav a').forEach(a => a.classList.toggle('active', (home && a.dataset.nav === 'home') || (path.startsWith('/showroom') && a.dataset.nav === 'showroom')));
 
-  if (home) { readSearch(params); renderHome(); }
-  else if (path === '/results') { readSearch(params); renderResults(); }
-  else if (path === '/showroom/register') renderRegister();
-  else if (path === '/showroom/quote') renderQuoteForm(params);
-  else if (path.startsWith('/showroom')) renderPortal(params);
-  else renderHome();
   window.scrollTo(0, 0);
+  const loading = setTimeout(() => { if (seq === routeSeq) app.innerHTML = '<div class="wrap page"><p class="hint">Loading…</p></div>'; }, 250);
+  const current = () => seq === routeSeq;
+  try {
+    if (path === '/results') { readSearch(params); await renderResults(current); }
+    else if (path === '/showroom/register') renderRegister();
+    else if (path.startsWith('/showroom')) {
+      if (!Store.session) { await Store.loadBranches(); if (current()) renderLogin(); }
+      else {
+        await Store.loadPortal();
+        if (current()) path === '/showroom/quote' ? renderQuoteForm(params) : renderPortal(params);
+      }
+    } else {
+      if (home) readSearch(params);
+      const stats = await Store.stats();
+      if (current()) renderHome(stats);
+    }
+  } catch (err) {
+    if (!current()) return;
+    if (err.status === 401) { toast('Please log in again.'); route(); return; } // login expired: show the login screen
+    renderError(err);
+  } finally {
+    clearTimeout(loading);
+  }
+}
+
+function renderError(err) {
+  app.innerHTML = `
+  <div class="wrap page"><div class="empty">
+    <h3>Something went wrong</h3>
+    <p>${esc(err.message)}</p>
+    <button class="btn btn-primary" id="retry">Try again</button>
+  </div></div>`;
+  $('#retry').addEventListener('click', route);
 }
 
 /* =========================================================
    HOME
    ========================================================= */
-function renderHome() {
-  const liveQuotes = Store.quotes.filter(q => isLive(q) && !Store.branch(q.branchId)?.blocked).length;
-  const showrooms = Store.branches.filter(b => b.verified && !b.blocked).length;
+function renderHome(stats) {
+  const { liveQuotes, showrooms } = stats;
   app.innerHTML = `
   <section class="hero">
     <div class="wrap hero-grid">
@@ -263,7 +293,13 @@ function renderHome() {
   // two taps instead of confirm(), which embedded viewers (such as a Claude page) block
   $('#resetDemo').addEventListener('click', e => {
     const btn = e.currentTarget;
-    if (btn.dataset.armed) { Store.reset(); location.reload(); return; }
+    if (btn.dataset.armed) {
+      btn.disabled = true;
+      Store.reset()
+        .then(() => { Store.session = null; location.reload(); })
+        .catch(err => { btn.disabled = false; toast(err.message); });
+      return;
+    }
     btn.dataset.armed = '1';
     btn.textContent = 'Tap again to reset all showrooms, quotes and leads';
     setTimeout(() => { delete btn.dataset.armed; btn.textContent = 'Reset demo data'; }, 4000);
@@ -273,18 +309,11 @@ function renderHome() {
 /* =========================================================
    RESULTS
    ========================================================= */
-function findQuotes(s, radius) {
-  const out = [];
-  for (const q of Store.quotes) {
-    if (q.type !== s.type || q.brand !== s.brand || q.model !== s.model) continue;
-    if (s.variant && q.variant !== s.variant) continue;
-    if (!isLive(q)) continue;
-    const b = Store.branch(q.branchId);
-    if (!b || !b.verified || b.blocked) continue;
-    const d = haversineKm(s.lat, s.lng, b.lat, b.lng);
-    if (d > radius || d > (b.serviceKm || 25)) continue;
-    out.push({ q, b, d, final: Calc.final(q), onRoad: Calc.onRoad(q), save: Calc.sureDiscount(q), maybe: Calc.maybeDiscount(q) });
-  }
+// Asks the server (GET /api/quotes/search) for live quotes within `radius` km, then adds prices and sorts
+async function findQuotes(s, radius) {
+  const found = await Store.searchQuotes(s, radius);
+  const out = found.map(({ quote: q, branch: b, distanceKm: d }) =>
+    ({ q, b, d, final: Calc.final(q), onRoad: Calc.onRoad(q), save: Calc.sureDiscount(q), maybe: Calc.maybeDiscount(q) }));
   const sorters = {
     price: (a, b) => a.final - b.final || a.d - b.d,
     near: (a, b) => a.d - b.d,
@@ -294,13 +323,16 @@ function findQuotes(s, radius) {
   return out.sort(sorters[s.sort] || sorters.price);
 }
 
-function renderResults() {
+async function renderResults(current) {
   if (!search.model || search.lat === null) { go('/'); return; }
-  const results = findQuotes(search, search.r);
+  const nextR = RADIUS_STEPS.find(x => x > search.r);
+  // one request covers both the chosen radius and the next step (for the "Extend to" banner)
+  const wider = await findQuotes(search, nextR || search.r);
+  if (!current()) return;
+  const results = wider.filter(r => r.d <= search.r);
+  const nextCount = nextR ? wider.length : 0;
   const minFinal = results.length ? Math.min(...results.map(r => r.final)) : 0;
   const variants = CATALOGUE[search.type][search.brand]?.[search.model] || [];
-  const nextR = RADIUS_STEPS.find(x => x > search.r);
-  const nextCount = nextR ? findQuotes(search, nextR).length : 0;
   const showMap = search.map === '1' && window.L;
   const branchesCount = new Set(results.map(r => r.b.id)).size;
 
@@ -536,16 +568,10 @@ function wireMapsField() {
 /* ---------- Price reports ---------- */
 // A buyer whose quoted price was refused at the showroom reports it with a photo of the showroom's own quotation.
 // One report per mobile number per showroom. A showroom with more than REPORT_LIMIT reports is blocked:
-// its quotes are hidden from buyers. (Production: verify the buyer by OTP and let an admin review before blocking.)
+// its quotes are hidden from buyers. The server (POST /api/reports) checks both rules.
+// (Production: verify the buyer by OTP and let an admin review before blocking.)
 const REPORT_LIMIT = 3;
-function reportsFor(branchId) { return Store.reports.filter(r => r.branchId === branchId); }
-function applyReportRule(b) {
-  const n = reportsFor(b.id).length;
-  if (n > REPORT_LIMIT && !b.blocked) { b.blocked = true; b.blockedAt = new Date().toISOString(); }
-  Store.save();
-  return n;
-}
-// Shrink a photo to at most 1000 px and JPEG, so it fits in browser storage
+// Shrink a photo to at most 1000 px and JPEG, so the upload stays small
 function compressImage(file) {
   return new Promise((resolve, reject) => {
     const img = new Image(), url = URL.createObjectURL(file);
@@ -562,8 +588,9 @@ function compressImage(file) {
   });
 }
 
+// The buyer tapped WhatsApp / Call / Directions: tell the showroom (the tap itself goes ahead either way)
 function logContact(r, kind) {
-  Store.addLead({ id: 'L' + Date.now(), branchId: r.b.id, quoteId: r.q.id, name: 'NearQuote buyer', phone: '', kind, at: new Date().toISOString(), vehicle: `${r.q.model} ${r.q.variant}` });
+  Store.addLead({ quoteId: r.q.id, kind }).catch(() => {});
 }
 
 function updateCompareBar() {
@@ -680,11 +707,15 @@ function openQuote(r) {
         <label class="mini-check" style="white-space:normal"><input type="checkbox" name="consent" required> I agree to share my name and number with ${esc(b.dealer)} for this request only.</label>
         <button class="btn btn-primary" type="submit">Send request</button>
       </form>`;
-    $('#vf').addEventListener('submit', e => {
+    $('#vf').addEventListener('submit', async e => {
       e.preventDefault();
       const f = new FormData(e.target);
       if (!/^[6-9]\d{9}$/.test(f.get('phone'))) return toast('Enter a valid 10-digit mobile number.');
-      Store.addLead({ id: 'L' + Date.now(), branchId: b.id, quoteId: q.id, name: f.get('name'), phone: f.get('phone'), kind: f.get('kind'), date: f.get('date'), at: new Date().toISOString(), vehicle: `${q.model} ${q.variant}` });
+      const btn = e.target.querySelector('button[type=submit]');
+      btn.disabled = true;
+      try {
+        await Store.addLead({ quoteId: q.id, name: f.get('name'), phone: f.get('phone'), kind: f.get('kind'), date: f.get('date') });
+      } catch (err) { btn.disabled = false; return toast(err.message); }
       $('#visitForm').innerHTML = `<div class="note" style="border-color:rgba(53,211,154,.4)"><b style="color:var(--good)">Request sent.</b> ${esc(b.dealer)} will contact you to confirm ${niceDate(f.get('date'))}. Quote ${q.id} is attached to your request.</div>`;
     });
     $('#vf input[name=name]').focus();
@@ -712,7 +743,7 @@ function openQuote(r) {
       try { const src = await compressImage(f); $('#rfPreview').src = src; $('#rfPreview').hidden = false; rf.dataset.photo = src; }
       catch (err) { rf.photo.value = ''; toast('That file is not a photo. Choose a picture of the quotation.'); }
     });
-    rf.addEventListener('submit', e => {
+    rf.addEventListener('submit', async e => {
       e.preventDefault();
       const asked = Number(String(rf.asked.value).replace(/\D/g, ''));
       const phone = rf.phone.value.trim();
@@ -720,9 +751,14 @@ function openQuote(r) {
       if (!/^[6-9]\d{9}$/.test(phone)) return toast('Enter a valid 10-digit mobile number.');
       if (!rf.dataset.photo) return toast('Add a photo of the showroom\'s quotation.');
       if (!rf.consent.checked) return toast('Please confirm the report is true.');
-      if (reportsFor(b.id).some(x => x.phone === phone)) return toast('You have already reported this showroom. One report per buyer.');
-      Store.addReport({ id: 'R' + Date.now(), branchId: b.id, quoteId: q.id, quoted: r.final, asked, phone, note: rf.note.value.trim(), photo: rf.dataset.photo, at: new Date().toISOString() });
-      const n = applyReportRule(b);
+      const btn = rf.querySelector('button[type=submit]');
+      btn.disabled = true;
+      let res;
+      try {
+        res = await Store.addReport({ quoteId: q.id, asked, phone, note: rf.note.value.trim(), photo: rf.dataset.photo });
+      } catch (err) { btn.disabled = false; return toast(err.message); }
+      const n = res.count;
+      if (res.blocked) b.blocked = true;
       $('#reportForm').innerHTML = `<div class="note" style="border-color:rgba(53,211,154,.4)"><b style="color:var(--good)">Report received.</b> Thank you. ${b.blocked
         ? `${esc(b.dealer)} has now been reported by more than ${REPORT_LIMIT} buyers and is hidden from NearQuote.`
         : `${esc(b.dealer)} now has ${n} report${n > 1 ? 's' : ''}. Showrooms with more than ${REPORT_LIMIT} reports are removed from NearQuote.`}</div>`;
@@ -765,7 +801,7 @@ function openCompare(rows) {
 /* =========================================================
    SHOWROOM PORTAL
    ========================================================= */
-function currentBranch() { return Store.session ? Store.branch(Store.session.branchId) : null; }
+function currentBranch() { return Store.session ? Store.me : null; } // loaded by route() via GET /api/me
 
 function renderLogin() {
   const groups = {};
@@ -782,7 +818,7 @@ function renderLogin() {
           <select class="input" id="lBranch">${Object.keys(groups).sort().map(g => `<optgroup label="${esc(g)}">${groups[g].map(b => `<option value="${b.id}">${esc(b.dealer)} – ${esc(b.area)}</option>`).join('')}</optgroup>`).join('')}</select>
         </label>
         <label class="field"><span>Registered mobile</span><input class="input" id="lPhone" readonly></label>
-        <div id="otpBox" style="display:none" class="field"><span>OTP</span><input class="input" id="lOtp" inputmode="numeric" maxlength="4" placeholder="4-digit OTP"><span class="hint">Demo OTP: 1234</span></div>
+        <div id="otpBox" style="display:none" class="field"><span>OTP</span><input class="input" id="lOtp" inputmode="numeric" maxlength="4" placeholder="4-digit OTP"><span class="hint" id="otpHint"></span></div>
         <button class="btn btn-primary btn-lg" id="lBtn">Send OTP</button>
         <div class="divider">or</div>
         <a class="btn" href="#/showroom/register">Register a new showroom branch</a>
@@ -793,12 +829,21 @@ function renderLogin() {
   setPhone();
   $('#lBranch').addEventListener('change', setPhone);
   let sent = false;
-  $('#lBtn').addEventListener('click', () => {
-    if (!sent) { sent = true; $('#otpBox').style.display = ''; $('#lBtn').textContent = 'Verify and log in'; $('#lOtp').focus(); toast('OTP sent (demo: 1234)'); return; }
-    if ($('#lOtp').value !== '1234') return toast('Wrong OTP. In this demo the OTP is 1234.');
-    Store.session = { branchId: $('#lBranch').value };
-    toast('Welcome back!');
-    route();
+  $('#lBtn').addEventListener('click', async () => {
+    const btn = $('#lBtn');
+    btn.disabled = true;
+    try {
+      if (!sent) {
+        const r = await Store.requestOtp($('#lBranch').value);   // POST /api/auth/otp
+        sent = true; $('#otpBox').style.display = ''; btn.textContent = 'Verify and log in'; $('#lOtp').focus();
+        $('#otpHint').textContent = r.hint; toast(r.hint);
+        return;
+      }
+      await Store.login($('#lBranch').value, $('#lOtp').value); // POST /api/auth/login
+      toast('Welcome back!');
+      route();
+    } catch (err) { toast(err.message); }
+    finally { btn.disabled = false; }
   });
 }
 
@@ -834,42 +879,37 @@ function renderRegister() {
   fillBrands();
   $('#rType').addEventListener('change', fillBrands);
   wireMapsField();
-  $('#regForm').addEventListener('submit', e => {
+  $('#regForm').addEventListener('submit', async e => {
     e.preventDefault();
     const f = new FormData(e.target);
     if (!/^[6-9]\d{9}$/.test(f.get('phone'))) return toast('Enter a valid 10-digit mobile number.');
     const area = AREAS.find(a => a.name === f.get('area'));
     const b = {
-      id: Store.nextBranchId(), dealer: f.get('dealer').trim(), brand: f.get('brand'), type: f.get('type'), area: area.name,
+      dealer: f.get('dealer').trim(), brand: f.get('brand'), type: f.get('type'), area: area.name,
       address: f.get('address').trim(), lat: area.lat + (Math.random() - 0.5) * 0.01, lng: area.lng + (Math.random() - 0.5) * 0.01,
-      phone: '+91 ' + f.get('phone'), hours: '9:30 AM – 8:00 PM', serviceKm: Number(f.get('service')), verified: true, rating: '4.5',
-      gst: f.get('gst'), code: f.get('code'),
+      phone: f.get('phone'), serviceKm: Number(f.get('service')), gst: f.get('gst'), code: f.get('code'),
     };
     if (!applyMapsInput(b, f.get('maps'))) return;
-    Store.addBranch(b);
-    Store.session = { branchId: b.id };
+    const btn = e.target.querySelector('button[type=submit]');
+    btn.disabled = true;
+    try { await Store.register(b); }                            // POST /api/branches
+    catch (err) { btn.disabled = false; return toast(err.message); }
     toast('Branch registered. Add your first quote!');
     go('/showroom/quote');
   });
-}
-
-function quoteRank(q, branch) {
-  const peers = Store.quotes.filter(x => isLive(x) && x.type === q.type && x.brand === q.brand && x.model === q.model && x.variant === q.variant)
-    .filter(x => { const b = Store.branch(x.branchId); return b && haversineKm(b.lat, b.lng, branch.lat, branch.lng) <= 10; })
-    .map(x => Calc.final(x)).sort((a, b) => a - b);
-  const mine = Calc.final(q);
-  return { rank: peers.indexOf(mine) + 1, of: peers.length };
 }
 
 function renderPortal(params) {
   const b = currentBranch();
   if (!b) return renderLogin();
   const tab = params.get('tab') || 'quotes';
-  const mine = Store.quotes.filter(q => q.branchId === b.id).sort((a, c) => (a.model + a.variant).localeCompare(c.model + c.variant));
+  // all loaded from the server by route(): GET /api/me/quotes, /api/me/leads, /api/me/reports
+  const mine = Store.myQuotes.slice().sort((a, c) => (a.model + a.variant).localeCompare(c.model + c.variant));
   const live = mine.filter(isLive);
   const expiring = live.filter(q => daysBetween(TODAY, q.validTo) <= 3);
-  const leads = Store.leads.filter(l => l.branchId === b.id);
-  const firsts = live.filter(q => quoteRank(q, b).rank === 1).length;
+  const leads = Store.leads;
+  const reportCount = Store.reports.length;
+  const firsts = live.filter(q => q.rank && q.rank.rank === 1).length;
 
   app.innerHTML = `
   <div class="wrap page">
@@ -890,21 +930,21 @@ function renderPortal(params) {
       <div class="kpi ${expiring.length ? 'alert' : ''}"><b>${expiring.length}</b><span>expire in 3 days</span></div>
       <div class="kpi"><b>${leads.length}</b><span>buyer leads</span></div>
       <div class="kpi"><b>${firsts}</b><span>quotes ranked lowest within 10 km</span></div>
-      <div class="kpi ${reportsFor(b.id).length ? 'alert' : ''}"><b>${reportsFor(b.id).length} / ${REPORT_LIMIT}</b><span>buyer price reports</span></div>
+      <div class="kpi ${reportCount ? 'alert' : ''}"><b>${reportCount} / ${REPORT_LIMIT}</b><span>buyer price reports</span></div>
     </div>
     ${b.blocked ? `<div class="note blocked-note"><b>Your showroom is blocked.</b> More than ${REPORT_LIMIT} buyers reported that your showroom asked a different price from your NearQuote quote. Your quotes are hidden from buyers. See the Reports tab, then contact NearQuote support to appeal.</div>` : ''}
     ${!b.mapsUrl && !b.blocked && tab !== 'profile' ? `<div class="note maps-nudge">${I.nav}<div><b>Add your Google Maps location</b> so buyers can navigate straight to your showroom.</div><a class="btn btn-sm btn-primary" href="#/showroom?tab=profile">Add location</a></div>` : ''}
     <div class="tabs">
       <button data-tab="quotes" class="${tab === 'quotes' ? 'on' : ''}">My quotes (${mine.length})</button>
       <button data-tab="leads" class="${tab === 'leads' ? 'on' : ''}">Leads (${leads.length})</button>
-      <button data-tab="reports" class="${tab === 'reports' ? 'on' : ''}">Reports (${reportsFor(b.id).length})</button>
+      <button data-tab="reports" class="${tab === 'reports' ? 'on' : ''}">Reports (${reportCount})</button>
       <button data-tab="profile" class="${tab === 'profile' ? 'on' : ''}">Branch profile</button>
     </div>
     <div id="tabBody"></div>
   </div>`;
 
   $$('.tabs button').forEach(t => t.addEventListener('click', () => go('/showroom', { tab: t.dataset.tab })));
-  $('#logout').addEventListener('click', () => { Store.session = null; toast('Logged out'); route(); });
+  $('#logout').addEventListener('click', async () => { await Store.logout(); toast('Logged out'); route(); });
 
   const body = $('#tabBody');
   if (tab === 'quotes') renderMyQuotes(body, b, mine);
@@ -933,7 +973,7 @@ function renderMyQuotes(body, b, mine) {
       <tbody>${mine.map(q => {
         const left = daysBetween(TODAY, q.validTo);
         const st = left < 0 ? ['expired', 'Expired'] : left <= 3 ? ['soon', `${left}d left`] : ['live', 'Live'];
-        const rk = isLive(q) ? quoteRank(q, b) : null;
+        const rk = isLive(q) ? q.rank : null; // worked out by the server
         return `<tr>
           <td><input type="checkbox" data-sel="${q.id}" aria-label="Select ${esc(q.model)} ${esc(q.variant)}"></td>
           <td><b>${esc(q.model)} ${esc(q.variant)}</b><div class="hint">${q.fuel} · ${q.tx} · ${esc(q.colour)} · ${esc(q.stock)}</div></td>
@@ -960,41 +1000,33 @@ function renderMyQuotes(body, b, mine) {
     if (e.target.id === 'selAll') $$('[data-sel]', body).forEach(c => c.checked = e.target.checked);
     refresh();
   });
-  body.addEventListener('click', e => {
+  body.addEventListener('click', async e => {
     const del = e.target.closest('[data-del]');
-    if (del && confirm('Delete this quote? Buyers will no longer see it.')) { Store.deleteQuote(del.dataset.del); toast('Quote deleted'); route(); return; }
+    if (del) {
+      if (!confirm('Delete this quote? Buyers will no longer see it.')) return;
+      try { await Store.deleteQuote(del.dataset.del); toast('Quote deleted'); route(); }   // DELETE /api/quotes/:id
+      catch (err) { toast(err.message); }
+      return;
+    }
     const bulk = e.target.closest('[data-bulk]');
     if (!bulk) return;
     const ids = selected();
-    const now = new Date().toISOString();
-    if (bulk.dataset.bulk === 'cash') {
-      const amt = Number(String($('#bulkAmt').value).replace(/\D/g, ''));
-      if (!amt) return toast('Enter the cash discount amount first.');
-      ids.forEach(id => {
-        const q = Store.quote(id);
-        const d = q.discounts.find(x => x.name === 'Cash discount');
-        if (d) d.amount = amt; else q.discounts.unshift({ name: 'Cash discount', amount: amt, conditional: false });
-        q.updatedAt = now; Store.upsertQuote(q);
-      });
-      toast(`Cash discount set to ${inr(amt)} on ${ids.length} quote(s)`);
-    } else if (bulk.dataset.bulk === 'extend') {
-      ids.forEach(id => {
-        const q = Store.quote(id);
-        const base = q.validTo < TODAY ? TODAY : q.validTo;
-        q.validTo = [addDays(base, 15), addDays(TODAY, 31)].sort()[0];
-        q.updatedAt = now; Store.upsertQuote(q);
-      });
-      toast(`Validity extended on ${ids.length} quote(s) (max 31 days from today)`);
-    } else if (bulk.dataset.bulk === 'stock') {
-      ids.forEach(id => { const q = Store.quote(id); q.stock = 'In stock'; q.updatedAt = now; Store.upsertQuote(q); });
-      toast(`${ids.length} quote(s) marked in stock`);
-    }
-    route();
+    const action = bulk.dataset.bulk;
+    const amt = Number(String($('#bulkAmt').value).replace(/\D/g, ''));
+    if (action === 'cash' && !amt) return toast('Enter the cash discount amount first.');
+    bulk.disabled = true;
+    try {
+      const { updated } = await Store.bulkUpdate(ids, action, amt);                      // POST /api/quotes/bulk
+      toast(action === 'cash' ? `Cash discount set to ${inr(amt)} on ${updated} quote(s)`
+        : action === 'extend' ? `Validity extended on ${updated} quote(s) (max 31 days from today)`
+        : `${updated} quote(s) marked in stock`);
+      route();
+    } catch (err) { bulk.disabled = false; toast(err.message); }
   });
 }
 
 function renderReports(body, b) {
-  const list = reportsFor(b.id);
+  const list = Store.reports;
   if (!list.length) {
     body.innerHTML = `<div class="empty"><h3>No reports</h3><p>If a buyer is asked a different price from your quote, they can report it with a photo of your quotation. More than ${REPORT_LIMIT} reports and your showroom is removed from NearQuote, so keep quotes accurate.</p></div>`;
     return;
@@ -1046,11 +1078,14 @@ function renderProfile(body, b) {
       <div><button class="btn btn-primary" id="saveProf">Save</button></div>
     </div>`;
   wireMapsField();
-  $('#saveProf').addEventListener('click', () => {
-    if (!applyMapsInput(b, $('#mapsIn').value)) return;
-    b.serviceKm = Number($('#svc').value);
-    Store.save();
-    toast(b.mapsUrl ? 'Profile saved. Buyers can now get directions to your showroom.' : 'Profile saved');
+  $('#saveProf').addEventListener('click', async () => {
+    const draft = { ...b };
+    if (!applyMapsInput(draft, $('#mapsIn').value)) return;
+    const patch = { serviceKm: Number($('#svc').value), mapsUrl: draft.mapsUrl || '', mapsExact: !!draft.mapsExact };
+    if (draft.mapsExact) Object.assign(patch, { lat: draft.lat, lng: draft.lng });
+    try { await Store.updateProfile(patch); }                    // PATCH /api/me
+    catch (err) { return toast(err.message); }
+    toast(Store.me.mapsUrl ? 'Profile saved. Buyers can now get directions to your showroom.' : 'Profile saved');
     route();
   });
 }
@@ -1231,7 +1266,7 @@ function renderQuoteForm(params) {
     q.model = e.target.value; q.variant = ''; closeAdd(); fillVariants(); preview();
   });
   $('#avCancel').addEventListener('click', closeAdd);
-  $('#avSave').addEventListener('click', () => {
+  $('#avSave').addEventListener('click', async () => {
     const newModel = $('#addVar').dataset.newModel === '1';
     const model = newModel ? $('#avModel').value.trim() : q.model;
     const name = $('#avName').value.trim();
@@ -1239,8 +1274,9 @@ function renderQuoteForm(params) {
     if (!model) return toast('Enter the model name.');
     if (!name) return toast('Enter the variant name.');
     if (ex < (b.type === 'car' ? 200000 : 30000) || ex > 50000000) return toast('Enter the ex-showroom price in rupees.');
-    const a = { type: b.type, brand: b.brand, model, v: name, fuel: $('#avFuel').value, tx: $('#avTx').value, ex, by: b.id, at: new Date().toISOString() };
-    if (!addCatalogueVariant(a)) return toast('That variant is already listed.');
+    const a = { model, v: name, fuel: $('#avFuel').value, tx: $('#avTx').value, ex };
+    try { await Store.addCatalogueVariant(a); }                  // POST /api/catalogue
+    catch (err) { return toast(err.message); }
     q.model = model; q.variant = name; q.fuel = a.fuel; q.tx = a.tx; q.lines.exShowroom = ex;
     $('[data-line=exShowroom]').value = ex;
     closeAdd(); fillModels(); fillVariants(); preview();
@@ -1310,7 +1346,7 @@ function renderQuoteForm(params) {
     }
   });
 
-  form.addEventListener('submit', e => {
+  form.addEventListener('submit', async e => {
     e.preventDefault();
     if (!q.variant) return toast('Choose a variant.');
     if (!q.lines.exShowroom || !q.lines.rto || !q.lines.insurance) return toast('Ex-showroom, RTO and insurance are required.');
@@ -1321,15 +1357,22 @@ function renderQuoteForm(params) {
     q.lines.others = q.lines.others.filter(o => o.amount > 0);
     const v = variantsOf(q.model).find(x => x.v === q.variant);
     q.fuel = v.fuel; q.tx = v.tx;
-    // one live quote per variant + colour per branch: replace any older one
-    const clash = Store.quotes.find(x => x.branchId === b.id && x.model === q.model && x.variant === q.variant && x.colour === q.colour && x.id !== (isEdit ? q.id : ''));
+    // one live quote per variant + colour per branch: replace any older one (the server checks this too)
+    const clash = Store.myQuotes.find(x => x.model === q.model && x.variant === q.variant && x.colour === q.colour && x.id !== (isEdit ? q.id : ''));
     if (clash && !confirm(`You already have quote ${clash.id} for ${q.model} ${q.variant} (${q.colour}). Replace it with this one?`)) return;
-    if (clash) Store.deleteQuote(clash.id);
-    if (!isEdit) q.id = Store.nextQuoteId();
-    q.branchId = b.id;
-    q.updatedAt = new Date().toISOString();
-    Store.upsertQuote(q);
-    toast(isEdit ? 'Quote updated. Buyers see the new price now.' : `Quote ${q.id} is live for buyers within ${b.serviceKm} km.`);
+    const btn = form.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    let saved;
+    try {
+      saved = await Store.saveQuote(q, { isNew: !isEdit, replace: !!clash });   // POST /api/quotes or PUT /api/quotes/:id
+    } catch (err) {
+      // 409: a quote for this variant was added from another device meanwhile
+      if (err.status === 409 && confirm(`${err.message} Replace it with this one?`)) {
+        try { saved = await Store.saveQuote(q, { isNew: !isEdit, replace: true }); } catch (err2) { err = err2; }
+      }
+      if (!saved) { if (btn) btn.disabled = false; return toast(err.message); }
+    }
+    toast(isEdit ? 'Quote updated. Buyers see the new price now.' : `Quote ${saved.id} is live for buyers within ${b.serviceKm} km.`);
     go('/showroom', { tab: 'quotes' });
   });
 }
@@ -1389,4 +1432,7 @@ const RaceVideo = (() => {
 /* ---------- Boot ---------- */
 RaceScene.init($('#race'));
 window.addEventListener('hashchange', route);
-route();
+// Load showroom-added models and variants (GET /api/catalogue), then show the first screen
+Store.loadCatalogue()
+  .catch(() => toast('Could not load showroom-added vehicles. The main catalogue still works.'))
+  .finally(route);

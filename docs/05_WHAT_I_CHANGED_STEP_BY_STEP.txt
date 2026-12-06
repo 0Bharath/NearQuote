@@ -1,0 +1,97 @@
+WHAT I CHANGED, STEP BY STEP  (left: what I did   |   right: why, in simple words)
+==================================================================================================
+
+STEP  WHAT I DID                                    | WHY (SIMPLE WORDS)
+----  --------------------------------------------- | ---------------------------------------------
+ 1    Read the whole app. Found that all data was    | Everyone had their own private copy of the
+      saved in the browser (localStorage) by          | data. A showroom's quote never reached a
+      js/store.js.                                    | buyer's phone. A real app needs ONE shared
+                                                      | place for data -> a server + a database.
+                                                      |
+ 2    Created package.json and installed 3 libraries:| express = makes the web server.
+      express, mongodb, dotenv.                       | mongodb = official way to talk to MongoDB.
+                                                      | dotenv  = reads settings from the .env file.
+                                                      | Only 3, so it stays easy to understand.
+                                                      |
+ 3    Added .env.example and put .env and            | Your database password goes in .env.
+      node_modules/ in .gitignore.                    | It must never be uploaded to GitHub.
+                                                      | node_modules is re-downloaded by npm install.
+                                                      |
+ 4    Moved price maths + distance from store.js     | The server must work out prices EXACTLY like
+      into a new file js/shared.js.                   | the browser (e.g. the price in a report).
+                                                      | One file used by both = they can't disagree.
+                                                      |
+ 5    server/frontend-code.js loads js/vehicles.js,  | No copy-paste. The catalogue, the Chennai
+      js/data.js and js/shared.js on the server.      | areas and the demo data generator stay in
+                                                      | one place, used by both sides.
+                                                      |
+ 6    server/db.js: connect to MongoDB and create    | Indexes make searches fast and enforce rules
+      indexes (geo index, unique ids, one report per | inside the database itself (it refuses a
+      phone, auto-delete old logins).                 | duplicate report even if code has a bug).
+                                                      |
+ 7    server/seed.js: when the database is empty,    | You can start with zero setup: the first
+      fill it with the demo showrooms and quotes.    | start creates 204 showrooms and 1337 quotes.
+                                                      |
+ 8    server/auth.js: after OTP, give the showroom a | So the server knows WHO is asking. Only the
+      random token and save it in "sessions".        | logged-in showroom can change its own quotes
+                                                      | or see its own leads.
+                                                      |
+ 9    server/util.js: input checks (mobile number,   | Never trust the browser: anyone can send any
+      rupee amounts, dates, max 31 days ...).        | data to an API. The server checks it all.
+                                                      |
+10    server/routes/*.js: the REST API, one file per | Small files with a list of URLs at the top,
+      topic: auth, branches, me, quotes, leads,      | so you can find any endpoint quickly.
+      reports, catalogue, misc.                       | Full list: 04_REST_API.txt
+                                                      |
+11    Buyer search now runs on the server with       | The browser used to download EVERY quote and
+      MongoDB $geoNear ("branches near this point"). | filter them itself. Now it gets only the few
+                                                      | that match. Faster on phones, scales up.
+                                                      |
+12    "Your rank" for showrooms is worked out on the | The browser no longer needs other showrooms'
+      server (GET /api/me/quotes).                    | prices at all, so it can't leak them.
+                                                      |
+13    Report rules moved to the server: one report   | Before, a user could clear the browser and
+      per mobile, block after more than 3, price     | report again. Now the database decides,
+      "quoted" calculated by the server. The buyer's | and showrooms never see the buyer's number.
+      phone is never sent to the showroom.           |
+                                                      |
+14    server/index.js: start everything, serve the   | One server = one thing to host. It serves
+      website and the API, friendly error messages.  | only index.html, css/, js/, assets/ - never
+                                                      | .env, server/ or node_modules.
+                                                      |
+15    Rewrote js/store.js as the API client: one     | Every server call is in one file, easy to
+      api() function + named calls like               | read. It adds the login token for you and
+      Store.searchQuotes(), Store.saveQuote().        | turns errors into readable messages.
+                                                      |
+16    js/vehicles.js: showroom-added variants now    | So a variant one showroom adds is visible to
+      come from GET /api/catalogue.                   | every buyer, not only in that browser.
+                                                      |
+17    js/app.js: each screen first loads its data    | Talking to a server takes time, so screens
+      from the API (await), then draws. Buttons      | wait for the answer. Disabled buttons stop
+      are disabled while saving; errors show as      | double-clicks creating two quotes. If the
+      messages; "Try again" if the server is down.   | server is down, the user sees why.
+                                                      |
+18    Tested with a real MongoDB: every endpoint     | To be sure it really works, not just
+      with curl, then clicked through the real site  | "should work": search, visit, report,
+      in Chrome (automated).                          | login, bulk discount, publish, profile, add
+                                                      | model, register, logout, reload.
+                                                      |
+19    Wrote these docs/ files and updated README.md. | So you (and anyone else) can run, change and
+                                                      | host it without asking.
+
+
+WHAT DID NOT CHANGE
+-------------------
+The look of the app, every screen, the background video, the B&W mode, the price maths, the
+catalogue. The user sees the same app - it just shares one real database now.
+
+
+HOW ONE CLICK TRAVELS (example: buyer taps "Find best quotes")
+--------------------------------------------------------------
+  1. js/app.js       renderResults() calls findQuotes()
+  2. js/store.js     Store.searchQuotes() -> fetch("GET /api/quotes/search?type=car&brand=Hyundai...")
+  3. server          server/index.js sends /api/quotes/... to server/routes/quotes.js
+  4. quotes.js       asks MongoDB: branches near (lat,lng) [$geoNear] -> their live Creta quotes
+  5. MongoDB         returns the documents
+  6. quotes.js       res.json([...])  -> back to the browser as JSON
+  7. js/app.js       adds prices with Calc (js/shared.js), sorts, draws the cards

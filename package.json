@@ -1,0 +1,28 @@
+{
+  "name": "nearquote",
+  "version": "1.0.0",
+  "description": "Buyers in Chennai compare itemised on-road quotes for cars and bikes from every showroom within a radius they choose (default 5 km, extendable). Showrooms post quotes vehicle by vehicle, with discounts.",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/0Bharath/NearQuote.git"
+  },
+  "license": "UNLICENSED",
+  "bugs": {
+    "url": "https://github.com/0Bharath/NearQuote/issues"
+  },
+  "homepage": "https://github.com/0Bharath/NearQuote#readme",
+  "dependencies": {
+    "dotenv": "^16.6.1",
+    "express": "^5.3.0",
+    "mongodb": "^6.22.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=18.17"
+  }
+}

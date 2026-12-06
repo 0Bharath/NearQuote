@@ -1,0 +1,120 @@
+MONGODB, AND HOSTING ON A SERVER
+================================
+
+YOUR QUESTION: "Is this DB even OK if I host on a server?"
+SHORT ANSWER:  YES. MongoDB is a real production database, used by large companies.
+               It is NOT stored inside the browser or inside the project folder. It is its own
+               database server, and our Node server connects to it with one line of settings:
+
+                   MONGODB_URI=...      (in the .env file, or in your hosting site's settings)
+
+               Change that one line and the same code works on your laptop or on a real server.
+
+
+PART 1 - HOW NEARQUOTE STORES DATA IN MONGODB
+---------------------------------------------
+Database name: nearquote  (change with DB_NAME)
+
+  Collection   One document is...                               Example fields
+  ----------   ----------------------------------------------   ----------------------------------
+  branches     a showroom branch                                 id "B12", dealer, brand, area,
+                                                                 lat, lng, location (map point),
+                                                                 serviceKm, blocked
+  quotes       one price quote for one variant                   id "Q1500", branchId "B12",
+                                                                 model, variant, lines {...},
+                                                                 discounts [...], validTo
+  leads        a buyer who tapped Call/WhatsApp/Directions       id "L7", branchId, quoteId, kind,
+               or booked a visit                                 name, phone, date
+  reports      a buyer's price-mismatch report with photo        id "R3", branchId, quoted, asked,
+                                                                 phone, photo
+  catalogue    a model/variant a showroom added                  type, brand, model, v, ex
+  sessions     a showroom login (deleted after 30 days)          token, branchId, createdAt
+  counters     running numbers for ids                           _id "quote", seq 1500
+
+A quote document looks like this (MongoDB keeps it exactly like JSON):
+
+  {
+    "id": "Q1001", "branchId": "B1", "type": "car", "brand": "Maruti Suzuki",
+    "model": "Celerio", "variant": "LXi", "colour": "Standard",
+    "lines": { "exShowroom": 470000, "rto": 51500, "insurance": 15880, "accessories": 0, ... },
+    "discounts": [ { "name": "Cash discount", "amount": 10000, "conditional": false } ],
+    "validFrom": "2026-12-01", "validTo": "2026-12-20", "updatedAt": "2026-12-06T08:00:00Z"
+  }
+
+INDEXES (server/db.js) - like the index at the back of a book, they make searches fast:
+  - branches.location  "2dsphere"  -> MongoDB can answer "showrooms within 5 km of this point"
+                                       ($geoNear, used by GET /api/quotes/search)
+  - reports {branchId, phone} unique -> the database itself refuses a 2nd report from the same mobile
+  - sessions.createdAt  TTL          -> MongoDB deletes logins older than 30 days by itself
+  - id fields unique                 -> no two quotes can get the same id
+
+The tables are created automatically. On the very first start the server sees an empty database
+and fills it with demo data (server/seed.js). You never have to create anything by hand.
+
+
+PART 2 - FREE CLOUD DATABASE: MONGODB ATLAS (best for hosting)
+--------------------------------------------------------------
+Atlas is MongoDB run for you by the MongoDB company. The free "M0" plan (512 MB) is plenty here.
+
+  1. Go to https://www.mongodb.com/cloud/atlas/register and sign up.
+  2. Create a cluster -> choose FREE (M0) -> provider AWS -> region Mumbai (ap-south-1),
+     closest to Chennai -> Create.
+  3. Database Access -> Add New Database User
+        username: nearquote      password: (letters and numbers, save it)
+        role: "Read and write to any database"
+  4. Network Access -> Add IP Address
+        - testing from your laptop: "Add Current IP Address"
+        - hosting on Render/Railway (their IP changes): 0.0.0.0/0 ("allow from anywhere").
+          The username + password still protect the data, so use a strong password.
+  5. Database -> Connect -> Drivers -> Node.js -> copy the string, it looks like
+        mongodb+srv://nearquote:<db_password>@cluster0.abcd1.mongodb.net/?retryWrites=true&w=majority
+     Replace <db_password> with your real password.
+  6. Put it in .env:        MONGODB_URI=mongodb+srv://nearquote:YourPassword@cluster0....
+  7. npm start  -> "Empty database: added 204 demo showrooms ..."  -> it works.
+
+
+PART 3 - PUT THE WEBSITE ON THE INTERNET
+----------------------------------------
+The Node server serves BOTH the website and the API, so you host just ONE thing.
+
+OPTION 1: Render.com (easiest, has a free plan)
+  1. Push this project to GitHub (.env is NOT uploaded; that is correct).
+  2. render.com -> New -> Web Service -> pick your GitHub repo.
+  3. Build command:  npm install
+     Start command:  npm start
+  4. Environment variables (the same as .env):
+        MONGODB_URI   = your Atlas string
+        DB_NAME       = nearquote
+        DEMO_OTP      = 1234
+        ALLOW_RESET   = false      <- so nobody on the internet can wipe your data
+     (do not set PORT; Render sets it, and the server reads it)
+  5. Health check path:  /api/health
+  6. Deploy -> you get a link like https://nearquote.onrender.com
+  Note: free Render servers sleep when unused, so the first visit after a break takes ~30-50 s.
+
+OPTION 2: Railway.app - same idea: connect GitHub, add the variables, it runs npm start.
+
+OPTION 3: Your own VPS (DigitalOcean, AWS Lightsail, Hostinger VPS ...)
+    sudo apt install -y nodejs npm           (or install Node 20+ from nodesource)
+    git clone <your repo> && cd <repo> && npm install
+    nano .env                                (MONGODB_URI = Atlas string, ALLOW_RESET=false)
+    sudo npm install -g pm2
+    pm2 start server/index.js --name nearquote     (keeps it running, restarts on crash)
+    pm2 save && pm2 startup
+    Then put Nginx in front for HTTPS (Let's Encrypt / certbot) and forward to port 8765.
+    You could also install MongoDB itself on this VPS, but Atlas is simpler and does backups.
+
+
+PART 4 - BEFORE A REAL LAUNCH (still demo shortcuts)
+----------------------------------------------------
+  - OTP is fixed (DEMO_OTP). Use a real SMS/WhatsApp OTP provider (MSG91, Twilio, Gupshup):
+    send the code in server/routes/auth.js -> /otp, check it in /login.
+  - ALLOW_RESET=false on the real server.
+  - New showroom branches are approved straight away (verified: true in server/routes/branches.js).
+    Make them wait for an admin to check GSTIN and dealer code.
+  - Price reports block a showroom automatically. Verify the buyer's number by OTP and let an
+    admin review the photos first, so a competitor can't get a showroom removed with fake reports.
+  - Report photos are stored inside MongoDB (fine for a small app). For many photos, move them to
+    file storage (S3, Cloudinary) and keep only the link in MongoDB.
+  - Add rate limiting (e.g. the express-rate-limit package) to /api/auth and /api/reports.
+  - Turn on Atlas backups (paid plans) or take regular mongodump backups.
