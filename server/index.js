@@ -15,6 +15,7 @@ const ROOT = path.join(__dirname, '..');
 function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', 1); // behind Render's proxy: lets req.protocol be "https"
   app.use(express.json({ limit: '4mb' })); // report photos are sent as text, so allow a few MB
 
   // REST API
@@ -27,6 +28,9 @@ function createApp() {
   app.use('/api/reports', require('./routes/reports'));
   app.use('/api/catalogue', require('./routes/catalogue'));
   app.use('/api', (req, res) => res.status(404).json({ error: `No API route for ${req.method} ${req.path}` }));
+
+  // Pages for Google: robots.txt, sitemap.xml and /on-road-price/... (see server/routes/seo.js)
+  app.use(require('./routes/seo'));
 
   // Website: only these folders are public (never server/, .env or node_modules)
   app.get('/', (req, res) => res.sendFile(path.join(ROOT, 'index.html')));

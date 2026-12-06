@@ -199,7 +199,7 @@ function renderHome(stats) {
         <a class="btn btn-primary" href="#/showroom">Open showroom portal</a>
       </div>
       <div class="footer" style="margin-top:56px">
-        <span>NearQuote prototype · Demo data: showroom names are fictional, prices are illustrative.<br>
+        <span><a href="/on-road-price">On-road prices by brand and model</a><br>NearQuote prototype · Demo data: showroom names are fictional, prices are illustrative.<br>
           Background video: <a href="https://commons.wikimedia.org/wiki/File:Drifting.webm" target="_blank" rel="noopener">“Drifting”</a> by High Resolution Database, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, trimmed.</span>
         <button class="linklike" id="resetDemo">Reset demo data</button>
       </div>

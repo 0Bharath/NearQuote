@@ -119,6 +119,17 @@ POST /api/catalogue                   [login]   { "model": "Celerio", "v": "VXi 
      Always added to the logged-in showroom's own brand. 409 if already listed.
 
 
+PAGES FOR GOOGLE (plain HTML, not JSON)
+---------------------------------------
+GET  /robots.txt                          rules for search engines + sitemap address
+GET  /sitemap.xml                         every page below, for Google Search Console
+GET  /on-road-price                       all brands
+GET  /on-road-price/cars/tata             one brand: models, price ranges, lowest quotes
+GET  /on-road-price/cars/tata/nexon       one model: variants, lowest quotes, showrooms
+     (bikes: /on-road-price/bikes/honda/activa-125 ...)
+     Settings: SITE_URL (optional public address), DEMO_DATA=false once showrooms are real.
+
+
 DEMO
 ----
 POST /api/admin/reset                 [public]  wipe everything and reload demo data

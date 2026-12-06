@@ -12,6 +12,6 @@ const ROOT = path.join(__dirname, '..');
 const FILES = ['js/vehicles.js', 'js/data.js', 'js/shared.js'];
 
 const code = FILES.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n;\n')
-  + '\n;({ CATALOGUE, AREAS, buildSeedData, Calc, haversineKm });';
+  + '\n;({ CATALOGUE, AREAS, buildSeedData, Calc, haversineKm, inr });';
 
 module.exports = vm.runInNewContext(code, {}, { filename: 'frontend-code.js' });

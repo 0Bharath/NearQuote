@@ -55,7 +55,7 @@ Step-by-step guides in plain English are in [docs/](docs/):
 | `js/app.js` | Screens and routing: home search, results, quote detail, compare, map, showroom portal, quote form |
 | `server/index.js` | Server entry point: connects to MongoDB, seeds demo data if empty, serves the API and the site |
 | `server/db.js` | MongoDB connection, indexes (2dsphere geo index, unique keys, login expiry), id counters |
-| `server/routes/` | REST API, one file per resource: `auth`, `branches`, `me`, `quotes`, `leads`, `reports`, `catalogue`, `misc` |
+| `server/routes/` | REST API, one file per resource: `auth`, `branches`, `me`, `quotes`, `leads`, `reports`, `catalogue`, `misc`, plus `seo` (robots.txt, sitemap.xml and plain-HTML price pages under `/on-road-price` for search engines) |
 | `server/auth.js`, `server/util.js`, `server/seed.js`, `server/frontend-code.js` | Login tokens, input checks, demo data, reuse of the browser's catalogue and price code |
 | `.env.example` | Settings template: MongoDB address, port, demo OTP, reset switch |
 
