@@ -1,0 +1,258 @@
+[
+  {
+    "type": "car",
+    "brand": "Maruti Suzuki",
+    "dealer_locator_url": "https://www.marutisuzuki.com/arena/car-dealers/chennai",
+    "outlets_collected": 12,
+    "emails_collected": 12,
+    "summary": "Compiled 12 authorised Maruti Suzuki Arena and NEXA four-wheeler car showrooms across major Chennai dealer groups (Khivraj Motors, ABT Maruti, Popular Vehicles, Vishnu Cars, C.A.R.S. India, Cresco, and AIE Cars), covering Mount Road/Anna Salai, Ambattur, Guindy, Alandur, Anna Nagar, Velachery/Pallikaranai, Chromepet, Porur/Kattupakkam, Vadapalani/Valasaravakkam, OMR, Tambaram/Gowrivakkam, and T. Nagar. Every recorded email is verified from the respective dealer group's website or automotive directory listings."
+  },
+  {
+    "type": "car",
+    "brand": "Hyundai",
+    "dealer_locator_url": "https://www.hyundai.com/in/en/find-a-dealership",
+    "outlets_collected": 12,
+    "emails_collected": 12,
+    "summary": "Compiled 12 active authorised Hyundai car sales showrooms across Chennai covering all 6 major dealer groups (Hyundai Motor Plaza, Lakshmi Hyundai, PeeYesYem Hyundai, V3 Hyundai, FPL Hyundai, and KUN Hyundai) with verified public business emails. Legacy outlets such as DSC Hyundai (Nandanam) and Express Hyundai (Kodambakkam/Velachery) were excluded as they are closed."
+  },
+  {
+    "type": "car",
+    "brand": "Tata",
+    "dealer_locator_url": "https://cars.tatamotors.com/dealer-locator",
+    "outlets_collected": 12,
+    "emails_collected": 12,
+    "summary": "Compiled 12 authorised Tata Motors passenger car showrooms across Chennai representing all six active dealer groups (TAFE Access, Lakshmi Tata, FPL Tata, Sree Gokulam Motors, KUN Tata, and Gurudev Motors), covering Anna Salai, Guindy, OMR, Ambattur, Tambaram, Kottivakkam (ECR/Adyar), Anna Nagar, T. Nagar, Chromepet, Kattupakkam (Porur), Vadapalani, and Royapettah. Every outlet includes a verified public sales or CRM email address sourced directly from Tata Motors' official dealer locator or the respective dealership's website."
+  },
+  {
+    "type": "car",
+    "brand": "Mahindra",
+    "dealer_locator_url": "https://auto.mahindra.com/dealers.html",
+    "outlets_collected": 12,
+    "emails_collected": 12,
+    "summary": "Identified 12 active authorised Mahindra car (SUV) sales showrooms in Chennai across all 4 major dealer groups (Automotive Mahindra/AMPL, Jubilant Mahindra, MM Motors, and Khivrajkamal Mahindra), each with a verified public email from Mahindra's official site or the dealer's own website. Legacy dealer Zulaikha Motors was excluded due to insolvency/closure."
+  },
+  {
+    "type": "car",
+    "brand": "Kia",
+    "dealer_locator_url": "https://www.kia.com/in/utils/find-a-dealer.html",
+    "outlets_collected": 12,
+    "emails_collected": 12,
+    "summary": "Identified 12 authorised Kia car sales showrooms across Chennai operated by four dealer groups—Capital Kia, VST Central Kia, KUN Kia, and SVM Kia—all with verified public sales or branch emails from dealer websites or directories. Additional peripheral Chennai branches include KUN Kia Madhavaram and SVM Kia Guduvanchery."
+  },
+  {
+    "type": "car",
+    "brand": "Toyota",
+    "dealer_locator_url": "https://www.toyotabharat.com/find-a-dealer",
+    "outlets_collected": 11,
+    "emails_collected": 11,
+    "summary": "Chennai's authorised Toyota car sales network consists of three dealer groups—Lanson Toyota, Harsha Toyota, and Epic Toyota—across 11 active showroom outlets with verified dealer-site or official-site emails. Service-only centres (such as Lanson Toyota Ambattur) and closed locations (Lanson's former 638 Anna Salai showroom) were excluded."
+  },
+  {
+    "type": "car",
+    "brand": "Honda",
+    "dealer_locator_url": "https://www.hondacarindia.com/locate-nearest-honda-car-dealer",
+    "outlets_collected": 9,
+    "emails_collected": 9,
+    "summary": "Compiled 9 authorised Honda Cars India (four-wheeler) sales showrooms across Chennai and its suburbs operated by Sundaram Honda, Capital Honda, Olympia Honda, Maansarovar Honda, and Balaji Honda. Every showroom entry includes a verified sales or enquiry email directly sourced from Honda Cars India or the dealership's official website."
+  },
+  {
+    "type": "car",
+    "brand": "Skoda",
+    "dealer_locator_url": "https://www.skoda-auto.co.in/other/dealer-locator",
+    "outlets_collected": 7,
+    "emails_collected": 7,
+    "summary": "Authorised Skoda car sales in Chennai are operated by two dealer groups—KUN Skoda (3 showrooms: Nandanam, Perungudi OMR, and Guduvanchery) and Gurudev Skoda (4 showrooms: Teynampet, Anna Nagar, Ambattur, and Kattupakkam near Porur). Verified public business email addresses and phone numbers from Skoda Auto India's official dealer listings were captured for all 7 sales outlets, excluding service-only facilities."
+  },
+  {
+    "type": "car",
+    "brand": "Volkswagen",
+    "dealer_locator_url": "https://www.volkswagen.co.in/app/site/find-a-dealer/",
+    "outlets_collected": 9,
+    "emails_collected": 9,
+    "summary": "Identified 9 authorised Volkswagen car sales showrooms across Chennai (Mount Road, Nandanam, Ambattur, Anna Nagar, Kilpauk, OMR, Alandur, Kattupakkam, and Radial Road), all currently operated by KUN Capital Motors across its Volkswagen Chennai, Madras, and Chennai South divisions after Sundaram Motors closed its Whites Road outlet. Verified sales and CRM email addresses were captured directly from the dealer group's official websites for every showroom, excluding service-only workshops in Saligramam, Greams Road, Thirumudivakkam, and Chromepet."
+  },
+  {
+    "type": "car",
+    "brand": "MG",
+    "dealer_locator_url": "https://www.mgmotor.co.in/tools/locate-a-dealer",
+    "outlets_collected": 8,
+    "emails_collected": 8,
+    "summary": "Found 8 authorised MG Motor car sales showrooms across Chennai operated by two dealer groups—FPL Vehicles/Mobility (6 outlets including MG Select) and SMK MG (2 outlets)—with verified dealer-site and official-site emails plus branch-specific @mgdealer.co.in CRM/sales addresses. Service-only centres in Guindy, Woods Road, and Iyyappanthangal were excluded."
+  },
+  {
+    "type": "car",
+    "brand": "Renault",
+    "dealer_locator_url": "https://www.renault.co.in/find-a-dealer.html",
+    "outlets_collected": 8,
+    "emails_collected": 8,
+    "summary": "Identified 8 active authorised Renault car sales showrooms across Chennai operated by two dealer groups: KUN Renault (7 branches across Ambattur, Kilpauk, Anna Salai, Chromepet, Iyyappanthangal, Avadi, and Guduvanchery) and DJH Renault (OMR Perungudi), excluding service-only centres and closed outlets (Power Renault Guindy and Khivraj Pearl Anna Nagar/Mount Road). Verified public business email IDs were captured from each dealer group's official website."
+  },
+  {
+    "type": "car",
+    "brand": "Nissan",
+    "dealer_locator_url": "https://www.nissan.in/find-a-dealer.html",
+    "outlets_collected": 12,
+    "emails_collected": 11,
+    "summary": "Nissan's authorised four-wheeler car retail network in Chennai is operated by two dealer groups, Lakshmi Nissan and Autorelli Nissan, across 12 showrooms in central, south, west, and north Chennai. Verified dealer-site and directory business emails were found for 11 outlets, with no public email listed for the Anna Nagar outlet."
+  },
+  {
+    "type": "car",
+    "brand": "Citroen",
+    "dealer_locator_url": "https://www.citroen.in/apps/dealer-locator.html",
+    "outlets_collected": 3,
+    "emails_collected": 3,
+    "summary": "VTK Automobiles Pvt. Ltd. is the active authorised Citroen car dealer in Chennai, operating three sales-enabled 3S showrooms in Nungambakkam, Sholinganallur (OMR), and Chitlapakkam (following the 2024 closure of former dealer Ramani Auto). Sales emails (agm.sales@citroen-vtk.com and ravikumar@citroen-vtk.com) were verified from automotive directory listings, while Kattupakkam (L'Atelier Citroën VTK) was excluded as a service-only workshop."
+  },
+  {
+    "type": "car",
+    "brand": "Jeep",
+    "dealer_locator_url": "https://www.jeep-india.com/find-a-dealer.html",
+    "outlets_collected": 2,
+    "emails_collected": 2,
+    "summary": "VTK Jeep (VTK Automobiles Pvt. Ltd.) is the sole authorised Jeep car dealership group in Chennai, operating two sales showrooms in Nungambakkam and Sholinganallur (OMR) alongside a service-only workshop in Kattupakkam. Both sales outlets have verified public email contacts sourced from Jeep India's official portal and automotive directories."
+  },
+  {
+    "type": "car",
+    "brand": "BYD",
+    "dealer_locator_url": "https://bydautoindia.com/car-dealer",
+    "outlets_collected": 1,
+    "emails_collected": 1,
+    "summary": "BYD India currently has one authorised four-wheeler car dealership in Chennai: KUN BYD in Ambattur Industrial Estate, which serves the entire Chennai metro area. Its verified public sales email is sales@kunbyd.com, confirmed on both BYD India's official site and kunbyd.com."
+  },
+  {
+    "type": "car",
+    "brand": "Mercedes-Benz",
+    "dealer_locator_url": "https://www.mercedes-benz.co.in/passengercars/being-an-owner/find-a-dealer.html",
+    "outlets_collected": 4,
+    "emails_collected": 4,
+    "summary": "Chennai has four active authorised Mercedes-Benz passenger car sales showrooms operated by Sundaram Motors (Ambattur and Adyar) and V.S.T. Titanium Motors (Anna Salai/Mount Road and Thoraipakkam/OMR), while former dealer Trans Car India is closed. Verified business emails were found for all four showrooms across Mercedes-Benz India's official sites and automotive directories."
+  },
+  {
+    "type": "car",
+    "brand": "BMW",
+    "dealer_locator_url": "https://www.bmw.in/en/fastlane/dealer-locator.html",
+    "outlets_collected": 4,
+    "emails_collected": 4,
+    "summary": "KUN Exclusive is the sole authorised BMW car dealer group in Chennai, operating four active sales showrooms in Teynampet (Anna Salai), Meenambakkam, Ambattur, and Sholinganallur (OMR). All four outlets list the verified Tamil Nadu dealer contact email infotn@bmw-kunexclusive.in on KUN Exclusive's official Chennai website."
+  },
+  {
+    "type": "car",
+    "brand": "Audi",
+    "dealer_locator_url": "https://www.audi.in/in/web/en/partner-locator.html",
+    "outlets_collected": 1,
+    "emails_collected": 1,
+    "summary": "Chennai has one authorised Audi car sales showroom, Audi Chennai operated by Jubilant MotorWorks on Anna Salai (Nandanam), with verified sales/inquiry email info@audichennai.in. Audi's Ambattur facility is a service-only centre and was excluded from the showroom list."
+  },
+  {
+    "type": "bike",
+    "brand": "Hero",
+    "dealer_locator_url": "https://dealers.heromotocorp.com/chennai",
+    "outlets_collected": 12,
+    "emails_collected": 12,
+    "summary": "Compiled 12 authorised Hero MotoCorp two-wheeler showrooms across major Chennai hubs including Velachery, OMR, Adyar, Guindy, Ashok Nagar, Anna Nagar, Porur, Tambaram, Mount Road, and North Chennai. Every showroom includes a verified public business email sourced directly from dealer websites, Hero MotoCorp listings, or automotive directories."
+  },
+  {
+    "type": "bike",
+    "brand": "Honda",
+    "dealer_locator_url": "https://dealers.honda2wheelersindia.com/",
+    "outlets_collected": 12,
+    "emails_collected": 11,
+    "summary": "Compiled 12 authorised Honda two-wheeler (RedWing and BigWing) sales showrooms across Chennai and key suburbs, covering all 6 major dealer groups (KUN, Didar, Maansarovar Bikes, JSP, Lodha, and Surya Honda). Verified public email addresses were captured from official dealer websites for 10 outlets, from an automotive directory for 1 outlet, and marked not_found for 1 outlet without a branch-specific email."
+  },
+  {
+    "type": "bike",
+    "brand": "TVS",
+    "dealer_locator_url": "https://www.tvsmotor.com/tvs-dealer-locator",
+    "outlets_collected": 12,
+    "emails_collected": 11,
+    "summary": "Compiled 12 authorised TVS two-wheeler (motorcycle, scooter, and EV) sales showrooms across major Chennai corridors including Adyar, Velachery, Anna Nagar, Choolaimedu, Greams Road/Mount Road, Porur, Tambaram/Chromepet, Ashok Nagar/Vadapalani, Ambattur, OMR, and Guindy/Ekkaduthangal. Verified public business emails were found for 11 of the 12 outlets via dealer websites and directory listings, with 1 outlet marked not_found."
+  },
+  {
+    "type": "bike",
+    "brand": "Bajaj",
+    "dealer_locator_url": "https://www.bajajauto.com/customer-service/locate-a-dealer",
+    "outlets_collected": 12,
+    "emails_collected": 12,
+    "summary": "Compiled 12 authorised Bajaj two-wheeler (motorcycle and scooter) sales showrooms across Chennai and suburbs—covering Khivraj Bajaj, Jai Autos, Popular Bajaj, Kings Bajaj, KLN Bajaj, and Vishaka Bajaj—with verified public and dealer-domain email contacts."
+  },
+  {
+    "type": "bike",
+    "brand": "Royal Enfield",
+    "dealer_locator_url": "https://www.royalenfield.com/in/en/locate-us/dealers/",
+    "outlets_collected": 12,
+    "emails_collected": 12,
+    "summary": "Compiled 12 authorised Royal Enfield two-wheeler sales showrooms across Chennai (covering Company Stores, Velavan Motorcycles, Rudraa Motors, Sreehitha Auto Zone/Nexus Motorrad, Sri Venkateswara Bike Zone, The Legend Motors, Classic Motorcycles, and Vignesh Motors) with verified dealer email addresses, phone numbers, and addresses."
+  },
+  {
+    "type": "bike",
+    "brand": "Yamaha",
+    "dealer_locator_url": "https://www.yamaha-motor-india.com/dealer-locator.html",
+    "outlets_collected": 12,
+    "emails_collected": 12,
+    "summary": "Compiled 12 authorised Yamaha two-wheeler sales showroom outlets across Chennai and major suburbs (Ashok Nagar, Porur, T. Nagar, Velachery, Mount Road/Nandanam, Chromepet, Tambaram, Adyar, Anna Nagar, OMR Sholinganallur, Perambur, and Choolai) spanning 9 major dealer groups. Verified public business emails were found on dealer websites (Sri Motors, JMB Yamaha, Shanti Motors, SVD Motors/Walters Yamaha) and automotive/business directories (Bikerz, Sky Motors, Sun Motors, Samukh Motors, Aarthi Motors)."
+  },
+  {
+    "type": "bike",
+    "brand": "Suzuki",
+    "dealer_locator_url": "https://www.suzukimotorcycle.co.in/find-dealer",
+    "outlets_collected": 12,
+    "emails_collected": 12,
+    "summary": "Compiled 12 major authorised Suzuki two-wheeler sales showrooms across Chennai (covering Anna Salai/Nandanam, Thousand Lights/Mount Road, Adyar, Velachery, OMR, Anna Nagar, Porur, Ambattur, Pallavaram/Chromepet, Tambaram, Ashok Pillar/Vadapalani, and Tondiarpet) with verified public business emails from Suzuki Motorcycle India's official site and dealer websites. Additional authorised Chennai dealers on Suzuki's network include Pramaan Suzuki (Adambakkam), MPC Suzuki (Selaiyur), Elite Suzuki (Avadi), and Krithi Suzuki (Redhills)."
+  },
+  {
+    "type": "bike",
+    "brand": "KTM",
+    "dealer_locator_url": "https://www.ktm.com/en-in/find-a-dealer.html",
+    "outlets_collected": 12,
+    "emails_collected": 12,
+    "summary": "Compiled 12 authorised KTM two-wheeler sales showrooms across Chennai operated by Khivraj KTM, Jai Autos, and Gusto, including verified branch and group sales emails sourced directly from official dealer microsites and dealership group websites. Additional Khivraj KTM outlets also serve Avadi and Thirumullaivoyal via crm@khivrajmotors.com."
+  },
+  {
+    "type": "bike",
+    "brand": "Ather",
+    "dealer_locator_url": "https://www.atherenergy.com/showrooms/chennai",
+    "outlets_collected": 11,
+    "emails_collected": 11,
+    "summary": "Compiled 11 authorised Ather Energy two-wheeler sales showrooms across Chennai and its suburbs operated by 5 dealer groups (Raam Ather, Vela Ather, Pillai Auto, Kuttukaran/Ecomarq, and Khivraj Ather), with verified public email addresses from dealer websites and directories. Service-only centres (such as Chromepet and Perungudi Nehru Nagar) were excluded."
+  },
+  {
+    "type": "bike",
+    "brand": "Ola Electric",
+    "dealer_locator_url": "https://www.olaelectric.com/find-us",
+    "outlets_collected": 12,
+    "emails_collected": 12,
+    "summary": "Compiled 12 authorised Ola Electric two-wheeler sales showrooms (Ola Experience Centres and Ola Electric Stores) across key Chennai corridors and suburbs, excluding service-only centres. Because Ola Electric operates company-managed outlets rather than independent franchise dealers, all branches route customer and sales email inquiries through the official central email support@olaelectric.com and helplines 080-6896 4050 / 080-3311 3311."
+  },
+  {
+    "type": "bike",
+    "brand": "Jawa Yezdi",
+    "dealer_locator_url": "https://dealer.jawayezdimotorcycles.com/locator/chennai/",
+    "outlets_collected": 9,
+    "emails_collected": 8,
+    "summary": "Identified 9 Jawa Yezdi motorcycle sales showrooms across Chennai (7 active outlets on the official Jawa Yezdi Chennai locator across 4 dealer groups—Swastik Motor, JMB Motor World, Jubilant Motorworks, and MAX Jawa Yezdi—plus 2 directory-listed outlets), excluding service-only centres in Shenoy Nagar, Saidapet, Perungudi, and Chromepet. Verified public email addresses were found for 8 of the 9 outlets via dealer websites and automotive directories."
+  },
+  {
+    "type": "bike",
+    "brand": "Triumph",
+    "dealer_locator_url": "https://www.triumphmotorcycles.in/dealers/find-a-dealer",
+    "outlets_collected": 6,
+    "emails_collected": 6,
+    "summary": "Found 6 active authorised Triumph Motorcycles sales showrooms across Chennai (Greams Road, Anna Nagar, ECR/Kottivakkam, Redhills/Puzhal, Ashok Nagar, and Tambaram) operated by Khivraj Elixir/Autogenika, Srijai Autos (Jai Autos), and King Auto. Verified public/partner sales emails were found for all 6 outlets, while the legacy Harbour City Triumph showroom in Egmore is closed."
+  },
+  {
+    "type": "bike",
+    "brand": "Harley-Davidson",
+    "dealer_locator_url": "https://www.harley-davidson.com/in/en/tools/find-a-dealer.html",
+    "outlets_collected": 4,
+    "emails_collected": 4,
+    "summary": "Chennai has one flagship Harley-Davidson dealership (Marina Harley-Davidson in Nungambakkam) plus three authorised Hero Premia outlets (Adyar Motors in Adyar, Mohana Motors in Velachery, and Mohana Automobiles in Royapuram) retailing the Harley-Davidson X440, all with verified public email contacts. The earlier Coromandel Harley-Davidson dealership in Nungambakkam is now closed."
+  },
+  {
+    "type": "bike",
+    "brand": "Kawasaki",
+    "dealer_locator_url": "https://kawasaki-india.com/dealer-locator/",
+    "outlets_collected": 2,
+    "emails_collected": 2,
+    "summary": "Kawasaki India operates two authorised two-wheeler showrooms in Chennai, both managed by JMB Motors (Kilpauk/Aminjikarai and Kottivakkam/OMR), with verified sales email addresses for each outlet."
+  }
+]

@@ -5,7 +5,10 @@
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
-    "dev": "node --watch server/index.js"
+    "dev": "node --watch server/index.js",
+    "outreach:preview": "node outreach/send.js --dry-run",
+    "outreach:verify": "node outreach/send.js --verify-smtp",
+    "outreach:send": "node outreach/send.js --send"
   },
   "repository": {
     "type": "git",
@@ -19,7 +22,8 @@
   "dependencies": {
     "dotenv": "^16.6.1",
     "express": "^5.3.0",
-    "mongodb": "^6.22.0"
+    "mongodb": "^6.22.0",
+    "nodemailer": "^7.0.13"
   },
   "private": true,
   "engines": {
